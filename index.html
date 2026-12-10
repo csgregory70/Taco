@@ -1,0 +1,1386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="only light">
+  <title>Change Management | Project workspace</title>
+  <style>
+:root {
+  font-family: Aptos, "Segoe UI", system-ui, sans-serif;
+  color-scheme: only light;
+  font-size: 15px;
+  --page-background: #f1f4f5;
+  --ink: #172c39;
+  --navy: #132f3c;
+  --muted: #52676f;
+  --line: #dde5e8;
+  --control-line: #bacbd1;
+  --gold: #b59b60;
+  --gold-text: #786332;
+  --gold-soft: #faf7ef;
+  --teal: #258a98;
+  --accent: #206f7a;
+  --accent-dark: #175662;
+  --soft: #edf2f4;
+  --white: #fff;
+  --page-gutter: clamp(18px, 3vw, 43px);
+}
+* { box-sizing: border-box; }
+html, body, #main {
+  background-color: var(--page-background, #f1f4f5);
+  color: var(--ink, #172c39);
+  color-scheme: only light;
+}
+body { min-height: 100vh; margin: 0; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .52; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.masthead {
+  min-height: 65px; padding: 6px var(--page-gutter); display: flex; align-items: center;
+  background: var(--white); border-bottom: 2px solid var(--gold); gap: 24px;
+}
+.brand, .identity { display: flex; align-items: center; gap: 12px; }
+.brand-logo { display: block; width: 108px; max-width: 28vw; height: auto; flex-shrink: 0; }
+.brand > span:last-child, .identity { color: var(--muted); font-size: .87rem; }
+.brand-divider { height: 20px; width: 1px; background: var(--gold); flex-shrink: 0; }
+.avatar { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; background: var(--gold-soft); color: var(--gold-text); border-radius: 50%; font-weight: 700; font-size: .75rem; }
+.project { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.project strong { display: block; font-size: .83rem; line-height: 1.3; }
+.project small { display: block; color: var(--muted); margin-top: 3px; font-size: .75rem; }
+.project-icon { display: grid; place-items: center; width: 35px; height: 35px; flex-shrink: 0; border-radius: 8px; color: var(--accent-dark); background: var(--soft); }
+.icon { width: 18px; height: 18px; display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.workspace-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding-inline: var(--page-gutter); border-bottom: 1px solid var(--line); background: var(--white);
+}
+#navigation { display: flex; gap: clamp(8px, 2.2vw, 32px); min-width: 0; overflow-x: auto; }
+.nav-button { padding: 12px 9px 9px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.nav-button:hover { background: var(--soft); }
+.nav-button:focus-visible { outline-offset: -4px; }
+.nav-button[aria-current] { color: var(--gold-text); border-bottom-color: var(--gold); }
+.workspace-status { color: var(--muted); font-size: .77rem; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.local-dot { width: 7px; height: 7px; border-radius: 50%; background: #2d8269; }
+main { width: 100%; max-width: 1550px; margin-inline: auto; padding: 32px var(--page-gutter) 44px; }
+.page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 23px; }
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--muted); font-size: .82rem; margin-bottom: 8px; }
+.breadcrumb button { border: 0; padding: 0; color: var(--accent); background: transparent; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.65rem, 3vw, 2.25rem); letter-spacing: -.045em; line-height: 1.13; }
+h2 { font-size: 1.07rem; letter-spacing: -.015em; }
+h3 { font-size: .93rem; }
+.subtitle { color: var(--muted); margin-top: 7px; font-size: .9rem; }
+.tabs { display: flex; gap: 22px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: 0 0 20px; }
+.tab { border: 0; border-bottom: 3px solid transparent; padding: 12px 4px 11px; white-space: nowrap; background: transparent; color: var(--muted); font-weight: 600; }
+.tab[aria-current] { border-bottom-color: var(--gold); color: var(--gold-text); }
+.card { background: var(--white); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 2px 4px #132f3c10; min-width: 0; }
+.card + .card { margin-top: 16px; }
+.card-head { padding: 18px 19px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-head p { margin-top: 4px; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.card-body { padding: 17px 19px 19px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.setup-overview { align-items: stretch; }
+.setup-overview > .card { margin-top: 0; }
+.setup-overview > .card:has([data-drop="setup.customerForm"]) { display: grid; grid-template-rows: auto 1fr; }
+.setup-overview .card-body:has(> [data-drop="setup.customerForm"]) { display: flex; flex-direction: column; }
+.setup-overview [data-drop="setup.customerForm"] { flex: 1; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.field { display: grid; align-content: start; gap: 6px; color: var(--navy); font-size: .82rem; font-weight: 650; min-width: 0; }
+.field-wide { grid-column: 1 / -1; }
+input:not([type=checkbox]), select, textarea {
+  width: 100%; min-width: 0; border: 1px solid var(--control-line); border-radius: 6px; padding: 8px 9px;
+  color: inherit; background: var(--white); font-size: .88rem; min-height: 36px;
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input[readonly], textarea[readonly] { background: var(--soft); color: var(--muted); }
+textarea { min-height: 78px; resize: vertical; }
+.required { color: #934321; margin-left: 3px; }
+.hint, .small, .empty { font-size: .82rem; font-weight: 400; color: var(--muted); line-height: 1.5; }
+.divider { margin: 17px 0; border: 0; border-top: 1px solid var(--line); }
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; padding: 7px 12px;
+  border: 1px solid var(--control-line); background: var(--white); color: var(--navy); font-weight: 700; font-size: .84rem; border-radius: 6px; text-decoration: none;
+}
+.button:hover { background: var(--soft); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.button.primary:hover { background: var(--accent-dark); }
+.button.compact { min-height: 30px; padding: 4px 8px; }
+.button.text { border-color: transparent; color: var(--accent); background: transparent; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+.actions.start { justify-content: flex-start; }
+.banner { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--gold); background: var(--gold-soft); color: var(--gold-text); border-radius: 7px; padding: 10px 12px; font-size: .86rem; line-height: 1.45; margin-bottom: 16px; }
+.banner:last-child { margin-bottom: 0; }
+.badge { display: inline-flex; width: fit-content; align-items: center; padding: 3px 8px; border-radius: 5px; font-weight: 700; font-size: .75rem; white-space: nowrap; color: var(--accent-dark); background: #e6f1f3; }
+.badge.green { color: #17624c; background: #e5f4ed; }
+.badge.neutral { color: var(--muted); background: var(--soft); }
+.upload { display: grid; align-content: center; justify-items: center; text-align: center; gap: 7px; padding: 14px; border: 1px dashed var(--control-line); border-radius: 7px; background: #f7f9fa; }
+.upload.dragover { background: #e6f1f3; border-color: var(--accent); }
+.upload .icon { color: var(--accent); }
+.files { list-style: none; margin: 9px 0 0; padding: 0; }
+.files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: .82rem; overflow-wrap: anywhere; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .85rem; }
+th, td { padding: 10px 9px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { background: var(--soft); color: var(--navy); font-size: .78rem; white-space: nowrap; }
+td input:not([type=checkbox]), td select { min-width: 83px; }
+td input[type=text] { min-width: 105px; }
+td:first-child, th:first-child { padding-left: 10px; }
+tfoot td { font-weight: 750; background: var(--soft); }
+.money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-link { color: var(--accent-dark); text-align: left; padding: 0; border: 0; background: none; font-weight: 750; }
+.data-list { margin: 0; display: grid; gap: 12px; }
+.data-list div { padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+.data-list div:last-child { padding-bottom: 0; border: 0; }
+.data-list dt { color: var(--muted); font-size: .8rem; }
+.data-list dd { margin: 3px 0 0; font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap; }
+.check { display: flex; gap: 8px; align-items: flex-start; color: var(--navy); padding: 8px 0; font-size: .86rem; }
+.check input { accent-color: var(--accent); margin-top: 3px; }
+.stack > * + * { margin-top: 12px; }
+.summary { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-bottom: 16px; }
+.filter-bar { display: grid; grid-template-columns: 1fr minmax(125px, 200px); gap: 10px; margin-bottom: 13px; }
+.register-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.register-overview, .register-footer { margin-bottom: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.register-overview > .card, .register-footer > .card { margin-top: 0; }
+.register-footer { margin-top: 16px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.register-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+#register-results { border: 1px solid var(--line); background: var(--white); }
+.client-grid { min-width: calc(var(--client-column-count) * 98.4px); font-variant-numeric: tabular-nums; }
+.client-grid th, .client-grid td { border-right: 1px solid var(--line); }
+.client-grid th:last-child, .client-grid td:last-child { border-right: 0; }
+.client-grid th { white-space: normal; }
+.client-grid thead tr:first-child th { background: var(--navy); color: var(--white); text-align: center; }
+.client-grid .register-collapsed { width: 155px; min-width: 110px; }
+.register-section-toggle {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left;
+}
+.register-section-toggle::before {
+  content: ""; width: 10px; height: 10px; flex-shrink: 0; background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.register-section-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.client-grid .register-info { background: var(--soft); }
+.client-grid .register-initial { background: #e6f1f3; }
+.client-grid .register-approved { background: #e5f4ed; }
+.client-grid .register-billing { background: var(--gold-soft); }
+.client-grid tbody tr:nth-child(even) { background: #f7f9fa; }
+.client-grid .register-description { min-width: 140px; max-width: 260px; overflow-wrap: anywhere; }
+.client-grid .register-value { white-space: nowrap; }
+.client-grid tbody td.empty { text-align: left; }
+.register-row-action { display: block; padding-left: 0; }
+.empty { padding: 22px 10px; text-align: center; }
+.toast { position: fixed; bottom: 18px; right: 18px; z-index: 1; max-width: min(410px, calc(100vw - 36px)); padding: 12px 16px; background: var(--navy); color: white; border-radius: 7px; box-shadow: 0 4px 17px #132f3c44; pointer-events: none; }
+.toast.error { background: #8a302d; }
+.error-text { color: #8a302d; font-size: .84rem; }
+details summary { cursor: pointer; font-weight: 650; }
+details p { margin-top: 7px; }
+@media (max-width: 920px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+}
+@page client-register { size: A3 landscape; margin: 10mm; }
+@media print {
+  body:has(.client-register) { page: client-register; background: white; }
+  body:has(.client-register) > header, .client-register .breadcrumb,
+  .client-register .register-controls, .client-register .filter-bar, .client-register .register-row-action,
+  body:has(.client-register) .toast { display: none; }
+  #main:has(.client-register) { padding: 0; max-width: none; background: white; }
+  .client-register { print-color-adjust: exact; }
+  .client-register .card { box-shadow: none; }
+  .client-register .card-head, .client-register .card-body { padding: 6px 8px; }
+  .client-register .data-list { gap: 5px; }
+  .client-register .data-list div { padding-bottom: 4px; }
+  .client-register th, .client-register td { padding-block: 4px; }
+  .client-register .split { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .client-register .table-wrap { overflow: visible; }
+  .client-grid { min-width: 0; table-layout: fixed; font-size: 6.3pt; }
+  .client-grid thead { display: table-header-group; }
+  .client-register .client-grid th, .client-register .client-grid td { padding: 2px; overflow-wrap: anywhere; }
+  .client-grid th { font-size: 6.3pt; }
+  .client-grid tbody td:nth-child(n) { white-space: normal; min-width: 0; }
+  .client-grid tbody tr, .register-footer { break-inside: avoid; }
+}
+@media (max-width: 640px) {
+  :root { --page-gutter: 12px; }
+  .masthead { flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+  .brand, .identity { gap: 7px; }
+  .brand > span:last-child { font-size: .76rem; }
+  .identity > span:last-child { display: none; }
+  .project { order: 1; flex-basis: 100%; margin-left: 0; }
+  .project-icon { width: 30px; height: 30px; }
+  .nav-button { padding-inline: 6px; font-size: .81rem; }
+  .workspace-status { display: none; }
+  main { padding: 20px var(--page-gutter) 32px; }
+  .page-heading { flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs { gap: 14px; }
+  .fields { gap: 10px; }
+  .card-head, .card-body { padding-inline: 13px; }
+}
+@media (max-width: 350px) {
+  .fields, .filter-bar { grid-template-columns: minmax(0, 1fr); }
+}
+
+</style>
+  <script>
+document.addEventListener('DOMContentLoaded', () => {
+"use strict";
+
+const storageKey = "taco.change-management.v1";
+const today = () => new Date().toLocaleDateString("en-CA");
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const stages = ["Estimate", "Budget", "Record", "Submit", "Monitor", "Close"];
+const setupTabs = ["Overview", "DOA", "Labor Rates", "Equipment Rates"];
+const estimateTabs = ["Overview", "Labor", "Equipment", "Materials and vendors", "Review and submit"];
+const fresh = () => ({ setup: { job: "24005", labor: [], equipment: [] }, records: [], tasks: [], draft: {} });
+let storageUnavailable = false;
+let state = fresh();
+try {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) state = JSON.parse(saved);
+} catch {
+  storageUnavailable = true;
+}
+
+let view = "setup";
+let setupTab = 0;
+let estimateTab = 0;
+let draftStep = 0;
+let selected = null;
+let search = "";
+let filter = "";
+const collapsedRegisterSections = new Set();
+let feedbackTimer;
+const main = document.querySelector("#main");
+const navigation = document.querySelector("#navigation");
+const feedback = document.querySelector("#feedback");
+const icons = {
+  project: '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1m-6 4h1m4 0h1m-4 7v-3h2v3"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 15v5h16v-5"/>'
+};
+const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + "</svg>";
+document.querySelector("[data-icon=project]").innerHTML = icon("project");
+
+function escapeHTML(value = "") {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
+}
+const clean = value => String(value ?? "").trim();
+const num = value => Number(value) || 0;
+const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
+const dollars = value => money.format(num(value));
+const rec = () => state.records.find(record => record.id === selected);
+const reference = record => record.co ? "CO-" + record.co + " Rev " + record.coRevision : "PCO-" + record.id + " Rev " + record.pcoRevision;
+const read = path => path.split(".").reduce((value, key) => value?.[key], state);
+
+function write(path, value) {
+  const keys = path.split(".");
+  let target = state;
+  for (const key of keys.slice(0, -1)) target = target[key] ??= {};
+  target[keys.at(-1)] = value;
+}
+
+function notify(message, error = false) {
+  clearTimeout(feedbackTimer);
+  feedback.textContent = message;
+  feedback.classList.toggle("error", error);
+  feedback.hidden = false;
+  feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 5500);
+}
+
+function persist(message) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+    storageUnavailable = false;
+    if (message) notify(message);
+    return true;
+  } catch {
+    storageUnavailable = true;
+    notify("Browser storage is unavailable or full. Recent changes may be lost on reload.", true);
+    return false;
+  }
+}
+
+function button(label, action, options = {}) {
+  const { className = "", value = "", disabled = false, symbol = "", aria = "" } = options;
+  return '<button type="button" class="button ' + className + '" data-action="' + action + '" data-value="' + escapeHTML(value) + '"' +
+    (disabled ? " disabled" : "") + (aria ? ' aria-label="' + escapeHTML(aria) + '"' : "") + ">" + (symbol ? icon(symbol) : "") + escapeHTML(label) + "</button>";
+}
+const primary = (label, action, options = {}) => button(label, action, { ...options, className: "primary" });
+const actions = (...items) => '<div class="actions">' + items.join("") + "</div>";
+const banner = text => '<div class="banner">' + icon("info") + "<span>" + escapeHTML(text) + "</span></div>";
+const badge = (label, tone = "") => '<span class="badge ' + tone + '">' + escapeHTML(label) + "</span>";
+const statusBadge = status => badge(status, status === "Closed" ? "green" : status === "Open" ? "neutral" : "");
+const columns = (left, right) => '<div class="split"><div>' + left + "</div><div>" + right + "</div></div>";
+const fields = (...items) => '<div class="fields">' + items.join("") + "</div>";
+const details = pairs => '<dl class="data-list">' + pairs.map(([label, value]) => "<div><dt>" + escapeHTML(label) + "</dt><dd>" + escapeHTML(value === "" || value == null ? "Pending" : value) + "</dd></div>").join("") + "</dl>";
+
+function heading(section, title, sub = "", action = "") {
+  const parent = section === "Log" && view !== "register" ? '<button type="button" data-action="nav" data-value="register">Log</button>' : escapeHTML(section);
+  return '<div class="page-heading"><div><div class="breadcrumb">Project workspace <span aria-hidden="true">›</span> ' + parent +
+    '</div><h1>' + escapeHTML(title) + "</h1>" + (sub ? '<p class="subtitle">' + escapeHTML(sub) + "</p>" : "") + "</div>" + action + "</div>";
+}
+
+function card(title, subtitle, body, action = "") {
+  return '<section class="card"><header class="card-head"><div><h2>' + escapeHTML(title) + "</h2>" +
+    (subtitle ? "<p>" + escapeHTML(subtitle) + "</p>" : "") + "</div>" + action + '</header><div class="card-body">' + body + "</div></section>";
+}
+
+function tabs(labels, current, action, allowed = labels.length - 1) {
+  return '<nav class="tabs" aria-label="Section">' + labels.map((label, index) =>
+    '<button type="button" class="tab" data-action="' + action + '" data-value="' + index + '"' +
+    (index === current ? ' aria-current="page"' : "") + (index > allowed ? " disabled" : "") + ">" + escapeHTML(label) + "</button>").join("") + "</nav>";
+}
+
+function control(path, label, options = {}) {
+  const { type = "text", placeholder = "", required = false, readonly = false, choices = [], value = read(path), max, min = 0, step = "any" } = options;
+  const attributes = (path ? ' data-bind="' + path + '"' : "") + ' aria-label="' + escapeHTML(label) + '"' +
+    (required ? " required" : "") + (readonly ? " readonly" : "") + (placeholder ? ' placeholder="' + escapeHTML(placeholder) + '"' : "");
+  if (type === "textarea") return "<textarea" + attributes + ">" + escapeHTML(value) + "</textarea>";
+  if (type === "select") return "<select" + attributes + '><option value="">Select</option>' + choices.map(choice =>
+    '<option value="' + escapeHTML(choice) + '"' + (value === choice ? " selected" : "") + ">" + escapeHTML(choice) + "</option>").join("") + "</select>";
+  const bounds = type === "number" ? ' min="' + min + '" step="' + step + '"' + (max == null ? "" : ' max="' + max + '"') : "";
+  return '<input type="' + type + '"' + attributes + bounds + ' value="' + escapeHTML(value) + '">';
+}
+
+function field(path, label, options = {}) {
+  return '<label class="field' + (options.wide ? " field-wide" : "") + '"><span>' + escapeHTML(label) +
+    (options.required ? '<span class="required" aria-hidden="true">*</span>' : "") + "</span>" + control(path, label, options) + "</label>";
+}
+const check = (path, label) => '<label class="check"><input type="checkbox" data-bind="' + path + '"' + (read(path) ? " checked" : "") + "><span>" + escapeHTML(label) + "</span></label>";
+
+function upload(path, label, single = false) {
+  const attachments = read(path) || [];
+  return '<div class="upload" data-drop="' + path + '" data-single="' + single + '">' + icon("upload") +
+    '<label class="field"><span>' + escapeHTML(label) + '</span><input type="file" data-upload="' + path + '" data-single="' + single + '"' + (single ? "" : " multiple") + '></label></div>' +
+    (attachments.length ? '<ul class="files">' + attachments.map((file, index) => "<li>" +
+      button(file.name, "download", { className: "text compact", value: path + ":" + index }) +
+      button("Remove", "remove-file", { className: "compact", value: path + ":" + index, aria: "Remove " + file.name }) + "</li>").join("") + "</ul>" : "");
+}
+
+function table(headers, rows, foot = "") {
+  return '<div class="table-wrap"><table><thead><tr>' + headers.map(header => '<th scope="col">' + escapeHTML(header) + "</th>").join("") +
+    "</tr></thead><tbody>" + rows.map(cells => "<tr>" + cells.map(cell => "<td>" + cell + "</td>").join("") + "</tr>").join("") +
+    "</tbody>" + (foot ? "<tfoot>" + foot + "</tfoot>" : "") + "</table></div>";
+}
+const totalRow = (label, total, span) => '<tr><td colspan="' + span + '">' + escapeHTML(label) + '</td><td class="money">' + dollars(total) + "</td></tr>";
+const rowColumns = specs => specs.map(([key, label, options]) => ({ key, label, ...options }));
+
+function editTable(path, columns, options = {}) {
+  const rows = read(path) || [];
+  const { label = "Add row", calculate, group } = options;
+  const amount = calculate ? ["Amount ($)"] : [];
+  const entries = rows.map((row, index) => [
+    ...columns.map(({ key, label: caption, ...settings }) => control(path + "." + index + "." + key, caption + " " + (index + 1), settings)),
+    ...(calculate ? ['<span class="money" data-line="' + path + "." + index + '">' + dollars(calculate(row)) + "</span>"] : []),
+    button("×", "remove-row", { value: path + ":" + index, className: "compact", aria: "Remove row " + (index + 1) })
+  ]);
+  return table([...columns.map(column => column.label), ...amount, "Actions"], entries) +
+    (rows.length ? "" : '<p class="empty">No entries yet.</p>') +
+    '<div class="actions start">' + button(label, "add-row", { value: path, symbol: "add" }) +
+    (calculate ? '<strong class="money">Subtotal <span data-subtotal="' + group + '">' + dollars(rows.reduce((total, row) => total + calculate(row), 0)) + "</span></strong>" : "") + "</div>";
+}
+
+const taxFields = [
+  ["localTax", "Local sales tax (%)"], ["stateTax", "State sales tax (%)"],
+  ["equipmentTax", "Construction equipment use tax (%)"], ["materialMarkup", "Material markup (%)"],
+  ["fabricatorMarkup", "Fabricator markup (%)"], ["subcontractMarkup", "Subcontract markup (%)"]
+];
+const commercialsVP = "Business Unit VP of Pre-Construction and Commercials";
+const approvalBands = [
+  { limit: 150000, roles: ["Project Manager"] },
+  { limit: 250000, roles: ["Director of Projects, Power", "Civil/Mechanical Regional Operations Manager"] },
+  { limit: 1000000, roles: ["Power Senior Director of Project Management", "Division VP of Mechanical Operations"] },
+  { limit: 1500000, roles: ["Division SVP of Mechanical, Power & Water", "Division VP of Civil", "Division VP of Industrial", commercialsVP] },
+  { limit: 3750000, roles: ["Business Unit Senior VP"] },
+  { limit: 5000000, roles: ["Business Unit President"] }
+];
+const pmLimit = approvalBands[0].limit;
+const commercialsReviewThreshold = approvalBands.find(band => band.roles.includes(commercialsVP)).limit;
+const maxDOALimit = approvalBands.at(-1).limit;
+const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+function approvalSteps(approver = "", needsCommercials = false) {
+  const internal = [approver, needsCommercials ? "Commercials VP review and signature" : ""].filter(Boolean).join(" + ");
+  return ["PCM", "Project Manager", internal, "Customer"].filter(Boolean).join(" → ");
+}
+
+function routeFor(value) {
+  if (clean(value) === "") return "Pending customer change order value";
+  const amount = Math.abs(num(value));
+  if (amount > maxDOALimit) return approvalSteps("Confirm higher approval authority", true);
+  return approvalSteps(amount > pmLimit ? "Applicable approver with sufficient authority" : "", amount > commercialsReviewThreshold);
+}
+
+function doaGuidance() {
+  const rows = approvalBands.map(({ limit, roles }, index) => {
+    const range = index ? "Over " + wholeDollars.format(approvalBands[index - 1].limit) + " through " + wholeDollars.format(limit) : "Up to " + wholeDollars.format(limit);
+    const namedApprover = index && roles.length === 1 ? roles[0] : index ? "Applicable approver" : "";
+    return [escapeHTML(range), roles.map(escapeHTML).join("<br>"), escapeHTML(approvalSteps(namedApprover, limit > commercialsReviewThreshold))];
+  });
+  rows.push(["Over " + wholeDollars.format(maxDOALimit), "Confirm higher approval authority", escapeHTML(approvalSteps("Confirmed higher approver", true))]);
+  return card("Customer change order approval workflows", "PES Delegation of Authority · 000-LT-000-0002 · Rev. 1 · May 1, 2026 · page 1",
+    table(["Customer change order value", "Roles at this approval limit", "Approval workflow"], rows) +
+    '<div class="stack"><p class="small">Choose an applicable approver with enough authority for the customer change order value. Obtain all required internal approvals before routing to the Customer.</p>' +
+    '<p class="small"><strong>Footnote E.</strong> Every change order over $1.5 million requires review and signature by the ' + escapeHTML(commercialsVP) + '.</p>' +
+    '<p class="small"><strong>Customer point of contact.</strong> ' + escapeHTML(state.setup.contact || "Enter the contact on the Setup Overview.") + "</p></div>");
+}
+
+function renderSetup() {
+  let contents;
+  if (setupTab === 0) {
+    const customer = fields(
+      field("setup.job", "Primoris project number", { readonly: true }), field("setup.customer", "Customer name"),
+      field("setup.contractNumber", "Customer contract number"), field("setup.workOrder", "Customer work order", { placeholder: "If applicable" }),
+      field("setup.purchaseOrder", "Purchase order number", { placeholder: "If applicable" }), field("setup.contact", "Customer point of contact"),
+      field("setup.projectAddress", "Project address", { placeholder: "Street, city, state, ZIP" }), field("setup.customerAddress", "Customer address", { placeholder: "Street, city, state, ZIP" }),
+      field("setup.noticeDays", "Contract notice period (calendar days)", { type: "number", step: 1 }),
+      field("setup.clauses", "Entitlement and notice clauses")
+    );
+    const documents = [["contract", "Executed contract"], ["org", "Project org chart"], ["pesOrg", "PES corporate org chart"], ["notice", "Customer notification template"]];
+    contents = '<div class="split setup-overview">' +
+      card("Project and customer details", "Project records and executed contract", customer) +
+      card("Taxes and contract markups", "Enter verified rates from the project location and contract.", fields(...taxFields.map(([key, label]) => field("setup." + key, label, { type: "number" })))) +
+      card("Project documents", "", '<div class="fields">' + documents.map(([key, label]) => upload("setup." + key, label, true)).join("") + "</div>") +
+      card("Customer change form", "Attach the customer's form if required by the contract.", upload("setup.customerForm", "Choose form or drop it here", true)) +
+      "</div>";
+  } else if (setupTab === 1) {
+    contents = doaGuidance();
+  } else {
+    const labor = setupTab === 2;
+    const rateColumns = rowColumns([[ "name", labor ? "Labor classification" : "Equipment description"], ...["Hourly", "Daily", "Weekly", "Monthly"].map(period => [period.toLowerCase(), period + " ($)", { type: "number" }])]);
+    contents = card(setupTabs[setupTab], "Enter the applicable billing periods from the executed contract.", editTable("setup." + (labor ? "labor" : "equipment"), rateColumns));
+  }
+  return heading("Setup", "Project Change Setup", "Company 12 / Job " + state.setup.job, setupTab === 1 ? "" : primary("Save setup", "save-setup")) +
+    '<div class="summary">' + badge("Project open", "green") + '</div>' + tabs(setupTabs, setupTab, "setup-tab") + contents;
+}
+
+const clientStatuses = [
+  "Approved / Entered in Viewpoint", "Approved / Not Entered in Viewpoint",
+  "Submitted / Awaiting Approval", "Not Submitted", "Rejected or Voided"
+];
+const clientCurrency = value => clean(value) === "" ? "" : dollars(value);
+const clientColumns = [
+  "Line No.", "Phase Code", "CO #", "Client CO #", "Type", "Status", "Title", "Description", "Rev",
+  "$ Value", "Delay Days", "Date", "Submittal Recipient(s)", "Work Start Date", "Work Completion Date",
+  "Verbal / Written", "Date", "Approved $ Value", "Date", "Approved By", "Date", "Submittal Recipient(s)",
+  "Amend. #", "Receipt Date"
+];
+const clientSections = [
+  { key: "info", title: "Initial Submittal Information", start: 0, end: 9, subgroups: [[9, ""]] },
+  { key: "initial", title: "Initial Submittal · Extra Work Request – Estimated Cost", start: 9, end: 17,
+    subgroups: [[2, "CO Estimate"], [4, "Transmit to Client"], [2, "Preliminary Approval"]] },
+  { key: "approved", title: "Completed Extra Work Request Approved – Cost Detail", start: 17, end: 20,
+    subgroups: [[3, "Final Received from Client"]] },
+  { key: "billing", title: "Contract Amendment / Billing", start: 20, end: 25,
+    subgroups: [[2, "Transmit to Client"], [2, "Fully Executed Amendment"]] }
+];
+
+function clientEntry(record) {
+  const client = record.clientLog || {};
+  const signedDate = record.customerEvidence === "Signed change order" ? record.customerDate : "";
+  const directiveDate = record.customerEvidence === "Written change directive" ? record.customerDate : "";
+  const approvalDate = client.approvalDate || signedDate;
+  const status = client.status || (approvalDate ? clientStatuses[1] : client.sentDate ? clientStatuses[2] : clientStatuses[3]);
+  return {
+    ...client, status, approvalDate, value: clean(record.customerValue) === "" ? record.cost : record.customerValue,
+    delay: client.delayDays ?? record.days, completionDate: client.completionDate || record.completed,
+    preliminaryDate: client.preliminaryDate || directiveDate,
+    preliminaryType: client.preliminaryType || (directiveDate ? "Written" : "")
+  };
+}
+
+function clientTotals() {
+  const buckets = clientStatuses.map(status => ({ status, count: 0, value: 0, delay: 0, adjusted: 0 }));
+  for (const record of state.records) {
+    const entry = clientEntry(record);
+    const bucket = buckets.find(item => item.status === entry.status) || buckets[3];
+    bucket.count += 1;
+    bucket.value += num(entry.value);
+    bucket.delay += num(entry.delay);
+    const factor = entry.status === clientStatuses[2] || entry.status === clientStatuses[3] ? num(entry.success) / 100 : 1;
+    bucket.adjusted += num(entry.value) * factor;
+  }
+  const total = buckets.reduce((sum, item) => ({
+    count: sum.count + item.count, value: sum.value + item.value, delay: sum.delay + item.delay
+  }), { count: 0, value: 0, delay: 0 });
+  return { buckets, total };
+}
+
+function clientDashboard(buckets, total) {
+  const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
+  return table(["Status", "Totals", "No. of EWRs", "% of Total (Count)", "Delay Days"], [
+    ["<strong>Total</strong>", dollars(total.value), total.count, "", total.delay],
+    ...buckets.map(item => [escapeHTML(item.status), dollars(item.value), item.count,
+      percent.format(total.count ? item.count / total.count : 0), item.delay])
+  ]);
+}
+
+function clientFooter(buckets, total) {
+  const original = state.setup.originalContractValue;
+  const current = num(original) + buckets[0].adjusted;
+  const projected = current + buckets[1].adjusted + buckets[2].adjusted;
+  return '<div class="split register-footer">' + card("Contract value and status totals", "",
+    table(["Status", "Total", "Delay Days"], [
+      ...buckets.map(item => [escapeHTML(item.status), dollars(item.value), item.delay]),
+      ["<strong>Total</strong>", dollars(total.value), total.delay],
+      ["Original Contract Value", clientCurrency(original), ""],
+      ["Current Contract Value", clean(original) ? dollars(current) : "", ""],
+      ["Projected Contract Value", clean(original) ? dollars(projected) : "", ""]
+    ])) + card("Notes", "", '<p class="register-notes">' + escapeHTML(state.setup.clientNotes || "—") + "</p>") + "</div>";
+}
+
+function clientRegisterHeader(sections, printing) {
+  const headingCells = sections.map(({ key, title, width, expanded }) => {
+    const heading = printing ? escapeHTML(title) :
+      '<button type="button" class="register-section-toggle" data-action="toggle-register-section" data-value="' + key +
+      '" aria-expanded="' + expanded + '"><span>' + escapeHTML(title) + "</span></button>";
+    return '<th colspan="' + width + '"' + (expanded ? "" : ' class="register-collapsed"') + ">" + heading + "</th>";
+  });
+  const subgroupCells = sections.map(({ key, expanded, subgroups }) => {
+    const color = ' class="register-' + key + '"';
+    if (!expanded) return key === "info"
+      ? '<th scope="col" rowspan="2"' + color + ">CO #</th>"
+      : '<td rowspan="2"' + color + "></td>";
+    const cells = subgroups.map(([span, label]) => label
+      ? '<th colspan="' + span + '"' + color + ">" + escapeHTML(label) + "</th>"
+      : '<td colspan="' + span + '"' + color + "></td>").join("");
+    return cells + (key === "billing" ? '<th scope="col" rowspan="2"' + color + '>$ Awaiting Amendment</th>' : "");
+  });
+  const columnCells = sections.filter(section => section.expanded).flatMap(({ key, start, end }) =>
+    clientColumns.slice(start, end).map(label => '<th scope="col" class="register-' + key + '">' + escapeHTML(label) + "</th>"));
+  return "<thead><tr>" + headingCells.join("") + "</tr><tr>" + subgroupCells.join("") + "</tr>" +
+    (columnCells.length ? "<tr>" + columnCells.join("") + "</tr>" : "") + "</thead>";
+}
+
+function registerRows(all = false) {
+  const sections = clientSections.map(section => {
+    const expanded = all || !collapsedRegisterSections.has(section.key);
+    return { ...section, expanded, width: expanded ? section.end - section.start : 1 };
+  });
+  const columnCount = sections.reduce((count, section) => count + section.width, 0);
+  const matches = state.records.map((record, index) => ({ record, entry: clientEntry(record), line: index + 1 })).filter(({ record, entry }) => {
+    const text = [reference(record), "PCO-" + record.id, record.fcn, record.title, record.customerNumber, entry.amendmentNumber, phaseCodes(record)].join(" ").toLowerCase();
+    return all || ((!filter || filter === entry.status) && text.includes(search.trim().toLowerCase()));
+  });
+  const rows = matches.map(({ record, entry, line }) => {
+    const values = [record.customerNumber, record.basis, entry.status, record.title, record.scope, record.coRevision || record.pcoRevision,
+      clientCurrency(entry.value), entry.delay, entry.sentDate, entry.sentTo, entry.startDate, entry.completionDate,
+      entry.preliminaryType, entry.preliminaryDate, clientCurrency(entry.approvedValue), entry.approvalDate, entry.approvedBy,
+      entry.amendmentSentDate, entry.amendmentSentTo, entry.amendmentNumber, entry.amendmentReceipt, clientCurrency(entry.awaitingAmendment)];
+    const edit = button("Edit", "client-edit", { className: "text compact register-row-action", value: record.id, aria: "Edit client details for " + reference(record) });
+    const link = '<button class="row-link" type="button" data-action="open" data-value="' + record.id +
+      '" aria-label="' + escapeHTML(reference(record)) + '">' + escapeHTML(record.fcn || reference(record)) + "</button>";
+    const contents = [line + edit, escapeHTML(phaseCodes(record)), link, ...values.map(escapeHTML)];
+    const cells = sections.flatMap(({ key, expanded, start, end }) => {
+      if (!expanded) return "<td>" + (key === "info" ? link + edit : "") + "</td>";
+      return contents.slice(start, end).map((value, index) => {
+        const column = start + index;
+        const style = column === 6 || column === 7 ? ' class="register-description"' : column >= 8 ? ' class="register-value"' : "";
+        return "<td" + style + ">" + value + "</td>";
+      });
+    });
+    return "<tr>" + cells.join("") + "</tr>";
+  });
+  return '<div class="table-wrap"><table class="client-grid" style="--client-column-count:' + columnCount + '" aria-label="Client change order log">' +
+    clientRegisterHeader(sections, all) + "<tbody>" + (rows.length ? rows.join("") : '<tr><td colspan="' + columnCount + '" class="empty">' +
+      (state.records.length ? "No matching changes." : "No changes recorded.") + "</td></tr>") + "</tbody></table></div>";
+}
+
+function renderRegister() {
+  const { buckets, total } = clientTotals();
+  const controls = '<div class="register-controls">' + button("Log details", "client-settings") +
+    button("Print / Save PDF", "print-register") + primary("Identify a deviation", "deviation", { symbol: "add" }) + "</div>";
+  return '<div class="client-register">' + heading("Log", "Project Change Order Log", "", controls) +
+    '<div class="split register-overview">' + card("Project information", "", details([
+      ["Job number", state.setup.job], ["Project title", "Rayburn Res II Early Works"],
+      ["Contract / PO / WO", [state.setup.contractNumber, state.setup.purchaseOrder, state.setup.workOrder].filter(clean).join(" / ")]
+    ])) + card("Dashboard", "", clientDashboard(buckets, total)) + "</div>" +
+    '<div class="filter-bar"><input type="search" id="register-search" aria-label="Search change log" placeholder="Search by title, change number, or phase code" value="' +
+    escapeHTML(search) + '"><select id="register-filter" aria-label="Filter by status"><option value="">All statuses</option>' +
+    clientStatuses.map(status => '<option' + (filter === status ? " selected" : "") + ">" + escapeHTML(status) + "</option>").join("") +
+    '</select></div><div id="register-results">' + registerRows() + "</div>" + clientFooter(buckets, total) + "</div>";
+}
+
+function renderClientDetails() {
+  const record = rec();
+  const path = "records." + state.records.indexOf(record);
+  const client = path + ".clientLog.";
+  const entry = clientEntry(record);
+  return heading("Log", "Client Log Details", reference(record) + " · " + record.title, button("Back to log", "nav", { value: "register" })) +
+    card("Initial submittal", "", fields(
+      field(client + "status", "Client status", { type: "select", choices: clientStatuses, value: entry.status }),
+      field(path + ".fcn", "CO number"), field(path + ".customerNumber", "Client CO number"),
+      field(path + ".customerValue", "Customer change order value (USD)", { type: "number", readonly: Boolean(record.approvalRoute) }),
+      field(client + "delayDays", "Delay days", { type: "number", min: -36500, step: 1, value: entry.delay }),
+      field(client + "success", "Success estimate (%)", { type: "number", max: 100 }),
+      field(client + "sentDate", "Initial submittal date", { type: "date" }), field(client + "sentTo", "Initial submittal recipients"),
+      field(client + "startDate", "Work start date", { type: "date" }), field(client + "completionDate", "Work completion date", { type: "date", value: entry.completionDate })
+    )) + card("Client approvals", "", fields(
+      field(client + "preliminaryType", "Preliminary approval type", { type: "select", choices: ["Verbal", "Written"], value: entry.preliminaryType }),
+      field(client + "preliminaryDate", "Preliminary approval date", { type: "date", value: entry.preliminaryDate }),
+      field(client + "approvedValue", "Approved value (USD)", { type: "number" }), field(client + "approvalDate", "Final approval date", { type: "date", value: entry.approvalDate }),
+      field(client + "approvedBy", "Approved by")
+    )) + card("Contract amendment / billing", "", fields(
+      field(client + "amendmentSentDate", "Amendment submittal date", { type: "date" }), field(client + "amendmentSentTo", "Amendment submittal recipients"),
+      field(client + "amendmentNumber", "Amendment number"), field(client + "amendmentReceipt", "Executed amendment receipt date", { type: "date" }),
+      field(client + "awaitingAmendment", "Awaiting amendment (USD)", { type: "number" })
+    ) + actions(primary("Save client details", "save-client")));
+}
+
+function renderClientSettings() {
+  return heading("Log", "Log Details", "", button("Back to log", "nav", { value: "register" })) +
+    card("Contract and notes", "", fields(
+      field("setup.originalContractValue", "Original contract value (USD)", { type: "number" }),
+      field("setup.clientNotes", "Client log notes", { type: "textarea", wide: true })
+    ) + actions(primary("Save log details", "save-client")));
+}
+
+function renderDeviation() {
+  return heading("Log", "Identify a Deviation", "Record what changed and the affected work.") +
+    columns(card("User-identified change", "", fields(
+      field("draft.source", "Potential change source", { placeholder: "RFI, customer directive, drawing revision, etc.", required: true, wide: true }),
+      field("draft.scope", "Observation", { type: "textarea", placeholder: "Describe the deviation from the approved baseline.", required: true, wide: true })
+    ) + actions(primary("Create PCO", "start-pco"))),
+    card("Monitored sources", "", table(["Source", "Availability"], [["Customer procurement in the schedule", "Planned"], ["Other configured sources", "Requires Foundry"]]) +
+      '<p class="small">Live alerts and Foundry assistance require a connected environment.</p>'));
+}
+
+function noticeDate(record) {
+  if (!record.identified || clean(state.setup.noticeDays) === "") return "Pending identification date or contract notice period";
+  const date = new Date(record.identified + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime())) return "Pending";
+  date.setUTCDate(date.getUTCDate() + num(state.setup.noticeDays));
+  return date.toISOString().slice(0, 10);
+}
+
+function pcoFields(path) {
+  return fields(
+    field(path + ".title", "Potential change title", { required: true, wide: true }),
+    field(path + ".source", "Change source", { required: true }),
+    field(path + ".identified", "Date of identification", { type: "date", required: true }),
+    field(path + ".scope", "Description of change / scope", { type: "textarea", required: true, wide: true }),
+    field(path + ".approver", "Approver to advance PCO to CO", { required: true, placeholder: "Project Manager" }),
+    field(path + ".basis", "Pricing basis", { type: "select", choices: ["Lump Sum", "T&M", "Unit Price"], required: true }),
+    field(path + ".cost", "Preliminary cost impact (USD)", { type: "number", min: -1e12 }),
+    field(path + ".days", "Preliminary schedule impact (calendar days)", { type: "number", step: 1 })
+  );
+}
+
+function pcoDocuments(path) {
+  return card("Change documents", "Attach RFIs, directives, correspondence, or other records.", field(path + ".accLink", "ACC document link", { type: "url", placeholder: "https://…" }) +
+    '<hr class="divider">' + upload(path + ".files", "Choose files or drop them here")) +
+    card("Schedule activity", "", field(path + ".activity", "Linked schedule activity ID") +
+      '<p class="hint">Leave blank to create a local Project Controls task to request an activity.</p>');
+}
+
+function pcoReview(record) {
+  return details([["Title", record.title], ["Change source", record.source], ["Date identified", record.identified], ["Scope", record.scope],
+    ["Approver", record.approver], ["Pricing basis", record.basis], ["Estimated cost", clean(record.cost) ? dollars(record.cost) : "Pending"],
+    ["Schedule impact", record.days], ["Schedule activity", record.activity || "Project Controls task required"],
+    ["Documents", (record.files || []).map(file => file.name).join(", ") || (record.accLink ? "ACC document link" : "Pending")]]);
+}
+
+function renderDraft() {
+  const references = card("Contract and approval references", "", details([
+    ["Preliminary approval route", routeFor(state.draft.cost)], ["Contract notice deadline", noticeDate(state.draft)], ["Entitlement and notice clauses", state.setup.clauses]
+  ]));
+  const views = [columns(card("Change details", "", pcoFields("draft")), references), pcoDocuments("draft"),
+    columns(card("Review potential change order", "", pcoReview(state.draft)), references)];
+  return heading("Log", "Create Potential Change Order", "Company 12 / Job " + state.setup.job) +
+    tabs(["Change details", "Documents and schedule", "Review PCO"], draftStep, "draft-tab", draftStep) + views[draftStep] +
+    actions(draftStep ? button("Back", "draft-tab", { value: draftStep - 1 }) : button("Back to deviation", "deviation"),
+      draftStep === 2 ? primary("Create PCO", "create-pco") : primary("Next", "next-draft"));
+}
+
+function renderOpen(record, path) {
+  const references = card("Routing and alerts", "", details([
+    ["Preliminary approval route", routeFor(record.cost)], ["Contract notice deadline", noticeDate(record)],
+    ["Schedule activity", record.activity || "Open My Work for the Project Controls request"],
+    ["Next revision", "PCO-" + record.id + " Rev " + nextRevision(record.pcoRevision)]
+  ]) + actions(button("Log follow-up for PCM’s superior", "escalate")));
+  return heading("Log", reference(record), record.title) + '<div class="summary">' + statusBadge("Open") + "</div>" +
+    columns(card("Change details", "", pcoFields(path)) + pcoDocuments(path), references +
+      card("Advance to change order", "Record the PM’s decision before preparing the formal estimate.",
+        check(path + ".pmAdvance", "PM approval to advance is on record") + actions(primary("Advance to estimate", "advance-estimate")))) +
+    actions(button("Save changes", "save-record"), button("Save new revision", "revise"));
+}
+
+const numeric = { type: "number" };
+const textColumn = { type: "text" };
+const laborColumns = rowColumns([
+  ["code", "Phase code", textColumn], ["name", "Labor classification", textColumn], ["diem", "Per diem ($)", numeric],
+  ["st", "ST hours", numeric], ["stRate", "ST rate ($)", numeric], ["ot", "OT hours", numeric], ["otRate", "OT rate ($)", numeric]
+]);
+const equipmentColumns = rowColumns([
+  ["code", "Phase code", textColumn], ["name", "Equipment description", textColumn],
+  ["unit", "Unit", { type: "select", choices: ["Hour", "Week", "Month"] }], ["st", "ST units", numeric],
+  ["stRate", "ST rate ($)", numeric], ["ot", "OT units", numeric], ["otRate", "OT rate ($)", numeric],
+  ["tax", "Tax / markup", { type: "select", choices: ["None", "Equipment use tax", "Sales tax", "Sales tax + equipment use tax"] }]
+]);
+const pricingGroups = {
+  direct: ["Direct labor", laborColumns],
+  indirect: ["Indirect labor", laborColumns],
+  owned: ["Company-owned equipment", equipmentColumns],
+  motor: ["Third-party motorized equipment", equipmentColumns],
+  other: ["Third-party non-motorized equipment", equipmentColumns],
+  materials: ["Materials", rowColumns([
+    ["code", "Phase code", textColumn], ["type", "Material type", { type: "select", choices: ["Direct", "Indirect"] }],
+    ["name", "Description", textColumn], ["qty", "Quantity", numeric], ["rate", "Rate ($)", numeric],
+    ["tax", "Tax / markup", { type: "select", choices: ["None", "Sales tax", "Material markup", "Sales tax + material markup"] }]
+  ])],
+  vendors: ["Fabricators and subcontracts", rowColumns([
+    ["code", "Phase code", textColumn], ["type", "Category", { type: "select", choices: ["Fabricator", "Subcontract"] }],
+    ["name", "Vendor / scope", textColumn], ["quote", "Quote reference", textColumn], ["price", "Quoted amount ($)", numeric]
+  ])]
+};
+
+function lineCost(group, row, setup = state.setup) {
+  const time = num(row.st) * num(row.stRate) + num(row.ot) * num(row.otRate);
+  const sales = num(setup.localTax) + num(setup.stateTax);
+  const tax = row.tax || "";
+  if (group === "direct" || group === "indirect") return round(time + num(row.diem));
+  if (group === "materials") {
+    const chosen = tax || "Sales tax + material markup";
+    const percent = (chosen.includes("Sales tax") ? sales : 0) + (chosen.toLowerCase().includes("material markup") ? num(setup.materialMarkup) : 0);
+    return round(num(row.qty) * num(row.rate) * (1 + percent / 100));
+  }
+  if (group === "vendors") {
+    const percent = row.type === "Fabricator" ? num(setup.fabricatorMarkup) : row.type === "Subcontract" ? num(setup.subcontractMarkup) : 0;
+    return round(num(row.price) * (1 + percent / 100));
+  }
+  const chosen = tax || (group === "owned" ? "Equipment use tax" : "None");
+  const percent = (chosen.includes("Sales tax") ? sales : 0) + (chosen.toLowerCase().includes("equipment use tax") ? num(setup.equipmentTax) : 0);
+  return round(time * (1 + percent / 100));
+}
+
+function budgetFor(record) {
+  if (record.estimatedBudget) return record.estimatedBudget;
+  const budget = new Map();
+  for (const [group, [label]] of Object.entries(pricingGroups)) {
+    for (const row of record.pricing?.[group] || []) {
+      const amount = lineCost(group, row);
+      if (!amount && !clean(row.code)) continue;
+      const code = clean(row.code);
+      const item = budget.get(code) || { code, scopes: new Set(), requested: 0 };
+      item.requested = round(item.requested + amount);
+      item.scopes.add(label);
+      budget.set(code, item);
+    }
+  }
+  return [...budget.values()].map(({ scopes, ...row }) => ({ ...row, scope: [...scopes].join(", ") }));
+}
+const estimateTotal = record => round(budgetFor(record).reduce((total, row) => total + row.requested, 0));
+
+function pricingCard(group, path) {
+  const [label, columns] = pricingGroups[group];
+  return card(label, "", editTable(path + ".pricing." + group, columns, { calculate: row => lineCost(group, row), group }));
+}
+
+function estimateReview(record, path) {
+  return columns(
+    card("Estimate by phase code", "", table(["Phase code", "Budget scope", "Estimated cost ($)"],
+      budgetFor(record).map(row => [escapeHTML(row.code || "Missing phase code"), escapeHTML(row.scope), dollars(row.requested)]), totalRow("Estimate total", estimateTotal(record), 2))) +
+      card("Additional supporting documents", "RFIs, RFPs, directives, drawings, field notes, and meeting minutes.", upload(path + ".files", "Choose files or drop them here")),
+    card("Schedule estimate", "", field(path + ".duration", "Estimated time to complete (calendar days)", { type: "number", step: 1, required: true })) +
+      card("Project Controls handoff", "Send the priced estimate to Project Controls to assign the tracking phase code and establish the budget.",
+        actions(primary("Request phase code and budget", "request-budget"))));
+}
+
+function renderEstimate(record, path) {
+  const model = state.setup;
+  const pages = [
+    columns(card("Change order record", "", fields(
+      field("", "Customer", { value: model.customer, readonly: true }), field("", "Customer contract number", { value: model.contractNumber, readonly: true }),
+      field("", "Customer work order", { value: model.workOrder, readonly: true }), field("", "Customer purchase order", { value: model.purchaseOrder, readonly: true }),
+      field("", "PIC job number", { value: model.job, readonly: true }), field(path + ".ci", "PIC CI number"),
+      field(path + ".fcn", "PIC CO number"), field(path + ".scope", "Description of work", { type: "textarea", wide: true, required: true })
+    )), card("Approval and CO log", "", details([["Predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision], ["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status]]))),
+    (record.basis === "T&M" ? banner("Timekeeping import requires a connection. Enter verified PCO-tagged hours here.") : "") + pricingCard("direct", path) + pricingCard("indirect", path),
+    pricingCard("owned", path) + pricingCard("motor", path) + pricingCard("other", path),
+    pricingCard("materials", path) + pricingCard("vendors", path),
+    estimateReview(record, path)
+  ];
+  return tabs(estimateTabs, estimateTab, "estimate-tab") + pages[estimateTab];
+}
+
+let phaseView = null;
+const stageTitles = {
+  Estimate: "Change Order Estimate", Budget: "Establish the Change Order Budget",
+  Record: "Record the Change Order", Submit: "Submit for Customer Approval",
+  Monitor: "Monitor Change Order Work", Close: "Close the Change Order", Closed: "Change Order Closed"
+};
+const established = record => (record.budget || []).reduce((total, row) => total + num(row.established), 0);
+const phaseCodes = record => (record.budget || []).map(row => row.code).filter(Boolean).join(", ");
+
+function budgetStage(record, path) {
+  return columns(card("Phase-code budget", "", table(["Phase code", "Budget item", "Requested ($)", "Established ($)"],
+    (record.budget || []).map((row, index) => [
+      control(path + ".budget." + index + ".code", "Assigned phase code " + (index + 1), { required: true }),
+      escapeHTML(row.scope), dollars(row.requested),
+      control(path + ".budget." + index + ".established", "Established budget " + (index + 1), { ...numeric, required: true })
+    ])) + '<p class="small">Requested total ' + dollars(estimateTotal(record)) + "</p>"),
+  card("Project Controls confirmation", "", check(path + ".budgetConfirmed", "Phase codes are open and the budget is established") +
+    actions(button("Save new revision", "revise"), primary("Send for PM approval", "record-co"))));
+}
+
+function recordStage(record, path) {
+  const form = state.setup.customerForm?.[0];
+  return columns(card("Change order details", "", fields(
+    field(path + ".customerNumber", "Customer change number"), field("", "Assigned phase codes", { value: phaseCodes(record), readonly: true }),
+    field("", "Established budget (USD)", { value: dollars(established(record)), readonly: true }),
+    field(path + ".customerValue", "Customer change order value (USD)", { ...numeric, required: true }),
+    field("", "Estimated time to complete (calendar days)", { value: record.duration, readonly: true }),
+    field("", "Scope of work", { value: record.scope, type: "textarea", wide: true, readonly: true })
+  )), card("Customer package", "", details([["CO summary sheet", reference(record)], ["Supporting files", (record.files || []).map(file => file.name).join(", ")],
+    ["Customer form", form?.name || "Set up a form if the contract requires one"]]) +
+    actions(button("Download CO summary", "summary"),
+      button("Get customer form", "download", { value: "setup.customerForm:0", disabled: !form })) +
+    '<hr class="divider">' + field(path + ".doaApprover", "Applicable DOA approver", { type: "select", choices: approvalBands.slice(1).flatMap(band => band.roles) }) +
+    '<p class="hint">Select an applicable approver for customer changes over $150,000. See the DOA tab for limits.</p>' +
+    check(path + ".pmPackage", "PM approved the priced change and customer package") +
+    actions(primary("Start approval workflow", "start-approval"))));
+}
+
+function submitStage(record, path) {
+  const route = record.approvalRoute || routeFor(estimateTotal(record));
+  const needsInternal = Boolean(record.doaApprovalRequired ?? route.includes("DOA Level"));
+  const needsCommercials = Boolean(record.commercialsReviewRequired);
+  return columns(card("Approval route and evidence", "", details([["Approval route", route], ["Customer point of contact", state.setup.contact]]) +
+    '<hr class="divider">' + fields(
+      field(path + ".internalDate", "Internal approval date", { type: "date", required: needsInternal }),
+      field(path + ".internalEvidence", "Internal approval evidence", { type: "select", choices: ["Signature", "Eligible email to PM"], required: needsInternal }),
+      ...(needsCommercials ? [field(path + ".commercialsSignatureDate", "Commercials VP review and signature date", { type: "date", required: true, wide: true })] : []),
+      field(path + ".customerDate", "Customer authorization date", { type: "date", required: true }),
+      field(path + ".customerEvidence", "Customer authorization", { type: "select", choices: ["Signed change order", "Written change directive"], required: true })
+    ) + '<hr class="divider">' + upload(path + ".approvalFiles", "Attach signatures, directive, or eligible email") +
+    (needsCommercials ? '<hr class="divider">' + upload(path + ".commercialsSignature", "Attach the Commercials VP's signed review", true) : "") +
+    '<p class="hint">Use email for eligible high-level Primoris DOA approvals. Verbal approval does not authorize work.</p>'),
+  card("Release changed work", "", check(path + ".paymentCommitment", "Written customer payment commitment is on record") +
+    check(path + ".pmRelease", "PM authorized release of the work") + actions(primary("Advance to monitor", "monitor-co"))));
+}
+
+function monitorStage(record, path) {
+  const rows = (record.budget || []).map((row, index) => [
+    escapeHTML(row.code), dollars(row.established),
+    control(path + ".budget." + index + ".allocation", "Allocation for " + row.code, numeric),
+    control(path + ".budget." + index + ".actual", "Actual cost for " + row.code, numeric),
+    control(path + ".budget." + index + ".progress", "Progress for " + row.code + " (%)", { ...numeric, max: 100, step: 1 })
+  ]);
+  return card("Budget allocations and charges", "Use form 500-FM-00-0006 for the budget breakdown. Enter charges posted to each phase code.", table([
+    "Phase code", "Established budget", "Allocated ($)", "Actual cost ($)", "Progress (%)"
+  ], rows, '<tr><td colspan="3">Actual cost to date</td><td class="money" id="actual-total">' + dollars(record.actual) + "</td><td></td></tr>") +
+    actions(button("Log budget breakdown for Project Controls", "budget-breakdown"), primary("Prepare closeout", "prepare-close")));
+}
+
+const closeActions = [
+  ["Project Controls", "Record completion and confirm no further charges"],
+  ["Project Controls", "Update the linked schedule activity completion date"],
+  ["Project Controls", "Amend the contract and status in Viewpoint"],
+  ["Project Manager", "Inform the customer that change order work is complete"],
+  ["Customer", "Issue notice for payment"]
+];
+
+function closeStage(record, path) {
+  const closed = record.status === "Closed";
+  return columns(card("Completion record", "", closed ? details([
+    ["Work completion date", record.completed], ["Final cost", dollars(record.finalCost)], ["Closed on", record.closedDate]
+  ]) : fields(field(path + ".completed", "Work completion date", { type: "date", required: true }),
+    field(path + ".finalCost", "Final cost (USD)", { ...numeric, required: true })) +
+    check(path + ".noCharges", "Work is complete and no further charges are expected") + actions(primary("Close change order", "close-co"))),
+  card("Closeout actions", "Closing the record adds these actions to My Work.", table(["Recipient / owner", "Action"], closeActions)));
+}
+
+const phaseRenderers = { Estimate: renderEstimate, Budget: budgetStage, Record: recordStage, Submit: submitStage, Monitor: monitorStage, Close: closeStage, Closed: closeStage };
+
+function renderCO(record, path) {
+  const furthest = record.status === "Closed" ? 5 : stages.indexOf(record.status);
+  const index = phaseView ?? furthest;
+  const stage = stages[index];
+  const history = index < furthest;
+  let body = history ? card(stage + " summary", "", details([
+    ["PCO predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision], ["Current status", record.status],
+    ["Phase codes", phaseCodes(record)], ["Priced estimate", dollars(estimateTotal(record))],
+    ["Established budget", dollars(established(record))], ["Customer authorization date", record.customerDate]
+  ])) : phaseRenderers[record.status](record, path);
+  if (!history && !["Closed", "Estimate"].includes(record.status)) {
+    body += actions(button("Save changes", "save-record"));
+  }
+  return heading("Log", stageTitles[history ? stage : record.status], reference(record) + " · " + record.title) +
+    '<div class="summary">' + statusBadge(record.status) + badge(record.basis, "neutral") + "</div>" +
+    tabs(stages, index, "phase-tab", furthest) + body +
+    card("Activity history", "", record.history.length ? table(["Date", "Activity"], [...record.history].reverse().map(entry => [escapeHTML(entry.date), escapeHTML(entry.text)])) : '<p class="small">No activity recorded.</p>');
+}
+
+function renderWork() {
+  return heading("My Work", "My Work", "Review handoffs, customer notices, and closeout actions recorded in this browser.") +
+    card("Workflow tasks", "", state.tasks.length ? table(["Change", "Task", "Owner", "Due", "Status"], [...state.tasks].reverse().map(task => [
+      '<button class="row-link" type="button" data-action="open" data-value="' + task.record + '">PCO-' + task.record + '</button>',
+      escapeHTML(task.label), escapeHTML(task.owner), escapeHTML(task.due || "—"),
+      task.done ? badge("Complete", "green") : button("Mark complete", "complete-task", { className: "compact", value: task.id })
+    ])) : '<p class="empty">No workflow tasks recorded.</p>');
+}
+
+function renderReference() {
+  const entries = [
+    ["Identify and notify", "Record the deviation against the approved baseline. Document the source, scope, identification date, and notice requirements. Track the customer notice and retain the supporting records."],
+    ["Potential change order", "Enter preliminary cost and schedule impacts. Link an activity or request one from Project Controls. Record PM approval before starting the formal estimate."],
+    ["Lump Sum", "Price the defined scope. Obtain supplier quotes where applicable. Prepare the customer package and confirm the required written authorization before the PM releases the work."],
+    ["Time and Materials", "Agree rates, terms, and any ceiling. Track daily labor, equipment, and material records. Verify tickets and reconcile costs before settling the final value."],
+    ["Budget and record", "Send the priced estimate to Project Controls. Confirm the phase code and established budget, assemble the customer package, and record PM approval before customer routing."],
+    ["Submit and monitor", "Route the customer package using the project’s approval limits. Retain written approval and payment responsibility. Track actual costs against allocated phase-code budgets."],
+    ["Close", "Record completion and final cost. Log the schedule update, Viewpoint update, customer notification, and payment notice. Track customer acceptance and payment with the closeout records."]
+  ];
+  return heading("Process Reference", "Change Management Process", "Project workflows and approval checkpoints.") +
+    card("Workflow guide", "", '<div class="stack">' + entries.map(([title, description]) => "<details><summary>" + escapeHTML(title) +
+      '</summary><p class="small">' + escapeHTML(description) + "</p></details>").join("") + "</div>") +
+    card("Source examples", "", '<ul class="small"><li>Change Management Wireframes</li><li>500-FM-00-0003 Field Change Notice Log</li>' +
+      '<li>500-PR-503-0001 Change Management, Rev C</li><li>Lump Sum Change Order Process</li><li>Time and Materials Change Order Process</li></ul>');
+}
+
+function render(focus = false) {
+  const active = ["deviation", "draft", "record", "client-edit", "client-settings"].includes(view) ? "register" : view;
+  navigation.innerHTML = [["setup", "Setup"], ["register", "Log"], ["work", "My Work"], ["reference", "Process Reference"]].map(([key, label]) =>
+    '<button type="button" class="nav-button" data-action="nav" data-value="' + key + '"' +
+    (active === key ? ' aria-current="page"' : "") + ">" + escapeHTML(label) + "</button>").join("");
+  const record = rec();
+  const path = "records." + state.records.indexOf(record);
+  const screens = {
+    setup: renderSetup, register: renderRegister, deviation: renderDeviation, draft: renderDraft,
+    record: () => record.status === "Open" ? renderOpen(record, path) : renderCO(record, path),
+    work: renderWork, reference: renderReference,
+    "client-edit": renderClientDetails, "client-settings": renderClientSettings
+  };
+  main.innerHTML = (storageUnavailable ? banner("Browser storage is unavailable. Keep this page open to retain changes from this session.") : "") + screens[view]();
+  if (focus) {
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
+function nextRevision(revision) {
+  let value = [...revision].reduce((number, letter) => number * 26 + letter.charCodeAt(0) - 64, 0) + 1;
+  let result = "";
+  while (value > 0) {
+    value -= 1;
+    result = String.fromCharCode(65 + value % 26) + result;
+    value = Math.floor(value / 26);
+  }
+  return result;
+}
+
+function task(record, key, label, owner, due = "") {
+  const id = record.id + "-" + key;
+  const existing = state.tasks.find(item => item.id === id);
+  if (existing) return;
+  state.tasks.push({ id, record: record.id, label, owner, due, done: false });
+}
+
+function finishTask(record, key) {
+  const entry = state.tasks.find(item => item.id === record.id + "-" + key);
+  if (entry) entry.done = true;
+}
+
+function log(record, text) {
+  record.history.push({ date: today(), text });
+}
+
+function transition(record, status, message) {
+  record.status = status;
+  phaseView = null;
+  log(record, message);
+  persist(message);
+  render(true);
+}
+
+function validInputs(ignoreRequired = false) {
+  const invalid = [...main.querySelectorAll("input, select, textarea")].find(input =>
+    !input.validity.valid && !(ignoreRequired && input.validity.valueMissing));
+  if (!invalid) return true;
+  invalid.reportValidity();
+  return false;
+}
+
+function validPCO(record) {
+  return ["title", "source", "identified", "scope", "approver", "basis"].every(key => clean(record[key]));
+}
+
+function openRecord(id) {
+  selected = Number(id);
+  if (!rec()) return;
+  estimateTab = 0;
+  phaseView = null;
+  view = "record";
+  render(true);
+}
+
+function saveDownload(name, blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadFile(path, index) {
+  const file = read(path)?.[index];
+  if (!file) return;
+  const data = Uint8Array.from(atob(file.data), character => character.charCodeAt(0));
+  saveDownload(file.name, new Blob([data], { type: "application/octet-stream" }));
+}
+
+function downloadSummary(record) {
+  const lines = [reference(record), "PCO-" + record.id + " Rev " + record.pcoRevision, record.title, "",
+    "Customer: " + clean(state.setup.customer), "Contract: " + clean(state.setup.contractNumber),
+    "Customer change number: " + clean(record.customerNumber), "Pricing basis: " + record.basis,
+    "Phase codes: " + phaseCodes(record), "Established budget: " + dollars(established(record)),
+    "Estimated calendar days: " + record.duration, "", "Scope of work", record.scope, "", "Attachments",
+    ...(record.files || []).map(file => file.name), clean(record.accLink)];
+  saveDownload(reference(record).replaceAll(" ", "-") + "-summary.txt", new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }));
+}
+
+function attachmentData(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, data: String(reader.result).split(",")[1] });
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+let fileQueue = Promise.resolve();
+function addAttachments(path, files, single) {
+  if (!files.length) return;
+  const batch = Array.from(files).slice(0, single ? 1 : files.length);
+  fileQueue = fileQueue.then(async () => {
+    if (batch.some(file => file.size > 1024 * 1024)) {
+      notify("Choose files of 1 MB or less for this browser prototype.", true);
+      render();
+      return;
+    }
+    const previous = read(path) || [];
+    const next = await Promise.all(batch.map(attachmentData));
+    write(path, single ? next : [...previous, ...next]);
+    if (!persist("Files attached.")) write(path, previous);
+    render();
+  }).catch(() => notify("The browser could not read the selected files.", true));
+}
+
+function updateTotals(path, input) {
+  const keys = path.split(".");
+  if (keys[2] === "pricing") {
+    const [, recordIndex, , group, rowIndex, fieldName] = keys;
+    const record = state.records[recordIndex];
+    const rows = record.pricing[group];
+    const row = rows[rowIndex];
+    if (["name", "unit"].includes(fieldName) && input.type !== "number") {
+      const labor = ["direct", "indirect"].includes(group);
+      const rates = labor ? state.setup.labor : state.setup.equipment;
+      const rate = rates?.find(entry => clean(entry.name).toLowerCase() === clean(row.name).toLowerCase());
+      const period = labor ? "hourly" : { Hour: "hourly", Week: "weekly", Month: "monthly" }[row.unit];
+      if (rate && period && clean(rate[period]) && clean(row.stRate) === "") {
+        row.stRate = rate[period];
+        const rateField = main.querySelector('[data-bind="' + keys.slice(0, 5).join(".") + '.stRate"]');
+        if (rateField) rateField.value = row.stRate;
+      }
+    }
+    const line = main.querySelector('[data-line="' + keys.slice(0, 5).join(".") + '"]');
+    const subtotal = main.querySelector('[data-subtotal="' + group + '"]');
+    if (line) line.textContent = dollars(lineCost(group, row));
+    if (subtotal) subtotal.textContent = dollars(rows.reduce((total, item) => total + lineCost(group, item), 0));
+  }
+  if (keys[2] === "budget" && keys.at(-1) === "actual") {
+    const record = state.records[keys[1]];
+    record.actual = record.budget.some(row => clean(row.actual)) ? round(record.budget.reduce((total, row) => total + num(row.actual), 0)) : "";
+    document.querySelector("#actual-total").textContent = dollars(record.actual);
+  }
+}
+
+function createPCO() {
+  if (!validPCO(state.draft)) return notify("Complete the required change details first.", true);
+  const id = Math.max(0, ...state.records.map(record => record.id)) + 1;
+  const record = { ...state.draft, id, pcoRevision: "A", status: "Open", history: [] };
+  state.records.push(record);
+  state.draft = {};
+  log(record, "Created PCO-" + id + " Rev A");
+  if (!clean(record.activity)) task(record, "activity", "Create a linked schedule activity", "Project Controls");
+  const due = noticeDate(record);
+  task(record, "notice", "Review and send the customer notice", "PCM", /^\d{4}-/.test(due) ? due : "");
+  persist("PCO-" + id + " Rev A added to the change log.");
+  openRecord(id);
+}
+
+function requestBudget(record) {
+  if (!validInputs() || !clean(record.duration)) return notify("Enter the estimated duration first.", true);
+  if (!clean(record.scope)) return notify("Enter the description of work on the estimate overview.", true);
+  const budget = budgetFor(record);
+  if (!budget.length) return notify("Add pricing before requesting the budget.", true);
+  record.estimatedBudget = budget;
+  record.budget = budget.map(row => ({ ...row, established: "" }));
+  task(record, "budget", "Assign phase code and establish budget", "Project Controls");
+  if (record.activity) task(record, "schedule", "Update and monitor activity " + record.activity, "Project Controls");
+  transition(record, "Budget", "Phase code and budget requested from Project Controls.");
+}
+
+function startApproval(record) {
+  if (!record.pmPackage) return notify("Record PM approval of the customer package first.", true);
+  if (!validInputs() || clean(record.customerValue) === "") return notify("Enter the customer change order value first.", true);
+  const amount = num(record.customerValue);
+  if (amount > maxDOALimit) return notify("Confirm higher approval authority before routing this change to the Customer.", true);
+  const approver = amount > pmLimit ? record.doaApprover : "";
+  if (amount > pmLimit && !approvalBands.some(band => band.limit >= amount && band.roles.includes(approver))) {
+    return notify("Select an applicable DOA approver with authority for this value.", true);
+  }
+  const needsCommercials = amount > commercialsReviewThreshold;
+  if (!clean(state.setup.contact)) return notify("Enter the customer point of contact in Setup.", true);
+  record.pmApproved = today();
+  record.co = Math.max(0, ...state.records.map(item => item.co || 0)) + 1;
+  record.coRevision = "A";
+  finishTask(record, "estimate");
+  log(record, "PM approved the priced change and customer package.");
+  record.approvalRoute = approvalSteps(approver, needsCommercials);
+  record.doaApprovalRequired = Boolean(approver);
+  record.commercialsReviewRequired = needsCommercials;
+  task(record, "customer", "Complete internal approvals, then route the package to the Customer", "PCM");
+  transition(record, "Submit", "Customer approval workflow recorded in My Work.");
+}
+
+function startMonitor(record) {
+  if (!validInputs()) return;
+  const needsInternal = Boolean(record.doaApprovalRequired ?? record.approvalRoute?.includes("DOA Level"));
+  if (needsInternal && (!record.internalDate || !record.internalEvidence)) return notify("Record the applicable internal approval first.", true);
+  if (record.commercialsReviewRequired && (!record.commercialsSignatureDate || !record.commercialsSignature?.length)) {
+    return notify("Record the Commercials VP review date and attach the signed review.", true);
+  }
+  if (record.doaApprovalRequired && (record.internalDate > record.customerDate ||
+      (record.commercialsReviewRequired && record.commercialsSignatureDate > record.customerDate))) {
+    return notify("Customer authorization must follow the required internal approvals.", true);
+  }
+  if (!record.customerDate || !record.customerEvidence || !record.approvalFiles?.length || !record.paymentCommitment || !record.pmRelease) {
+    return notify("Record written customer authorization, attach the evidence, and confirm payment commitment and PM release.", true);
+  }
+  finishTask(record, "customer");
+  transition(record, "Monitor", "Written authorization and PM release recorded.");
+}
+
+function handleRecordAction(action) {
+  const record = rec();
+  switch (action) {
+    case "save-record":
+      if (!validInputs()) return;
+      if (record.activity) finishTask(record, "activity");
+      persist("Change order saved.");
+      return;
+    case "revise": {
+      if (!validInputs()) return;
+      const key = record.co ? "coRevision" : "pcoRevision";
+      record[key] = nextRevision(record[key]);
+      log(record, "Saved " + reference(record));
+      persist("Saved " + reference(record) + ".");
+      render();
+      return;
+    }
+    case "escalate":
+      task(record, "followup", "Review unresolved change follow-up", "PCM’s superior");
+      persist("Follow-up added to My Work.");
+      return;
+    case "advance-estimate":
+      if (!validInputs() || !validPCO(record) || !record.pmAdvance) return notify("Complete the change details and record PM approval first.", true);
+      record.advanceDate = today();
+      if (record.activity) finishTask(record, "activity");
+      transition(record, "Estimate", "PM approval to advance recorded.");
+      return;
+    case "request-budget": requestBudget(record); return;
+    case "record-co":
+      if (!validInputs() || !record.budgetConfirmed || record.budget.some(row => !clean(row.code) || clean(row.established) === "")) {
+        return notify("Confirm the phase codes and established budget with Project Controls.", true);
+      }
+      if (new Set(record.budget.map(row => clean(row.code).toLowerCase())).size !== record.budget.length) {
+        return notify("Use a distinct phase code for each budget row.", true);
+      }
+      finishTask(record, "budget");
+      task(record, "estimate", "Approve priced change and customer package", "Project Manager");
+      transition(record, "Record", "Project Controls confirmed the phase codes and budget. The change is ready for PM approval.");
+      return;
+    case "summary": downloadSummary(record); return;
+    case "start-approval": startApproval(record); return;
+    case "monitor-co": startMonitor(record); return;
+    case "budget-breakdown":
+      if (!validInputs()) return;
+      task(record, "allocation", "Review the phase-code budget breakdown", "Project Controls");
+      persist("Budget breakdown added to My Work.");
+      return;
+    case "prepare-close":
+      if (!validInputs()) return;
+      record.finalCost ??= record.actual;
+      transition(record, "Close", "Closeout started.");
+      return;
+    case "close-co":
+      if (!validInputs() || !record.completed || clean(record.finalCost) === "" || !record.noCharges) {
+        return notify("Enter the completion date and final cost, then confirm no further charges.", true);
+      }
+      record.closedDate = today();
+      closeActions.forEach(([owner, label], index) => task(record, "close-" + index, label, owner));
+      transition(record, "Closed", "Change order closed. Follow-up actions are in My Work.");
+  }
+}
+
+function changeRow(action, value) {
+  const [path, index] = value.split(":");
+  const rows = read(path) || [];
+  if (action === "add-row") {
+    const group = path.split(".").at(-1);
+    const tax = group === "materials" ? "Sales tax + material markup" : group === "owned" ? "Equipment use tax" : "None";
+    rows.push({ tax });
+  } else rows.splice(Number(index), 1);
+  write(path, rows);
+  persist();
+  render();
+  if (action === "add-row") main.querySelector('[data-bind^="' + path + "." + (rows.length - 1) + '."]')?.focus();
+}
+
+document.addEventListener("click", event => {
+  const target = event.target.closest("button[data-action]");
+  if (!target) return;
+  const { action, value } = target.dataset;
+  switch (action) {
+    case "nav": view = value; render(true); break;
+    case "setup-tab": setupTab = Number(value); render(); break;
+    case "estimate-tab": estimateTab = Number(value); render(); break;
+    case "phase-tab": phaseView = Number(value); render(); break;
+    case "save-setup": {
+      if (!validInputs()) break;
+      persist("Project setup saved.");
+      render();
+      break;
+    }
+    case "deviation": view = "deviation"; render(true); break;
+    case "start-pco":
+      if (!validInputs() || !clean(state.draft.source) || !clean(state.draft.scope)) break;
+      state.draft.identified ||= today();
+      state.draft.approver ||= "Project Manager";
+      draftStep = 0;
+      view = "draft";
+      persist();
+      render(true);
+      break;
+    case "draft-tab": draftStep = Number(value); render(); break;
+    case "next-draft":
+      if (!validInputs()) break;
+      if (draftStep === 0 && !validPCO(state.draft)) { notify("Complete all required change details.", true); break; }
+      draftStep += 1;
+      render();
+      break;
+    case "create-pco": createPCO(); break;
+    case "open": openRecord(value); break;
+    case "client-edit":
+      selected = Number(value);
+      if (rec()) { view = "client-edit"; render(true); }
+      break;
+    case "client-settings": view = "client-settings"; render(true); break;
+    case "save-client":
+      if (!validInputs()) break;
+      persist("Client log updated.");
+      view = "register";
+      render(true);
+      break;
+    case "print-register": window.print(); break;
+    case "toggle-register-section": {
+      if (collapsedRegisterSections.has(value)) collapsedRegisterSections.delete(value);
+      else collapsedRegisterSections.add(value);
+      const results = document.querySelector("#register-results");
+      const scrollLeft = results.firstElementChild.scrollLeft;
+      results.innerHTML = registerRows();
+      results.firstElementChild.scrollLeft = scrollLeft;
+      results.querySelector('[data-value="' + value + '"]').focus();
+      break;
+    }
+    case "add-row": case "remove-row": changeRow(action, value); break;
+    case "download": downloadFile(...value.split(":")); break;
+    case "remove-file": {
+      const [path, index] = value.split(":");
+      read(path).splice(Number(index), 1);
+      persist("File removed.");
+      render();
+      break;
+    }
+    case "complete-task": {
+      const entry = state.tasks.find(task => task.id === value);
+      if (entry) {
+        entry.done = true;
+        persist("Task marked complete.");
+        render();
+      }
+      break;
+    }
+    default: handleRecordAction(action);
+  }
+});
+
+main.addEventListener("input", ({ target }) => {
+  if (target.id === "register-search" || target.id === "register-filter") {
+    if (target.id === "register-search") search = target.value;
+    else filter = target.value;
+    document.querySelector("#register-results").innerHTML = registerRows();
+    return;
+  }
+  const path = target.dataset.bind;
+  if (!path || (target.type === "number" && !target.validity.valid)) return;
+  write(path, target.type === "checkbox" ? target.checked : target.value);
+  updateTotals(path, target);
+  persist();
+});
+
+main.addEventListener("change", ({ target }) => {
+  if (target.dataset.upload) addAttachments(target.dataset.upload, target.files, target.dataset.single === "true");
+});
+
+for (const type of ["dragover", "dragleave", "drop"]) {
+  main.addEventListener(type, event => {
+    const target = event.target.closest("[data-drop]");
+    if (!target) return;
+    event.preventDefault();
+    target.classList.toggle("dragover", type === "dragover");
+    if (type === "drop") addAttachments(target.dataset.drop, event.dataTransfer.files, target.dataset.single === "true");
+  });
+}
+
+window.addEventListener("beforeprint", () => {
+  const register = document.querySelector("#register-results");
+  if (register) register.innerHTML = registerRows(true);
+});
+window.addEventListener("afterprint", () => {
+  const register = document.querySelector("#register-results");
+  if (register) register.innerHTML = registerRows();
+});
+
+render();
+
+});
+</script>
+</head>
+<body>
+  <header>
+    <div class="masthead">
+      <div class="brand"><img class="brand-logo" src="data:image/jpeg;base64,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" alt="PSC Primoris"><span class="brand-divider" aria-hidden="true"></span><span>Change Management</span></div>
+      <div class="project">
+        <span class="project-icon" data-icon="project"></span>
+        <div><strong>Rayburn Res II Early Works</strong><small>Company 12 · Job 24005</small></div>
+      </div>
+      <div class="identity"><span class="avatar" aria-hidden="true">PC</span><span>Viewing as <strong>PCM</strong></span></div>
+    </div>
+    <div class="workspace-bar">
+      <nav id="navigation" aria-label="Workspace"></nav>
+      <span class="workspace-status"><span class="local-dot"></span> Local prototype</span>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <div id="feedback" class="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>Enable JavaScript to use the change management workspace.</noscript>
+</body>
+</html>
