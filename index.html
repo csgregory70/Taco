@@ -105,6 +105,8 @@ textarea { min-height: 78px; resize: vertical; }
   border: 1px solid var(--control-line); background: var(--white); color: var(--navy); font-weight: 700; font-size: .84rem; border-radius: 6px; text-decoration: none;
 }
 .button:hover { background: var(--soft); }
+.button[aria-disabled="true"] { cursor: default; opacity: .55; }
+#tax-rate-lookup-hint { margin-top: 6px; }
 .button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .button.primary:hover { background: var(--accent-dark); }
 .button.compact { min-height: 30px; padding: 4px 8px; }
@@ -233,6 +235,8 @@ const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD
 const stages = ["Estimate", "Budget", "Record", "Submit", "Monitor", "Close"];
 const setupTabs = ["Overview", "DOA", "Labor Rates", "Equipment Rates"];
 const estimateTabs = ["Overview", "Labor", "Equipment", "Materials and vendors", "Review and submit"];
+const pcoApprovalTask = "approve-to-estimate";
+const pmRole = "Project Manager";
 const fresh = () => ({ setup: { job: "24005", labor: [], equipment: [] }, records: [], tasks: [], draft: {} });
 let storageUnavailable = false;
 let state = fresh();
@@ -388,6 +392,28 @@ const taxFields = [
   ["equipmentTax", "Construction equipment use tax (%)"], ["materialMarkup", "Material markup (%)"],
   ["fabricatorMarkup", "Fabricator markup (%)"], ["subcontractMarkup", "Subcontract markup (%)"]
 ];
+const taxLocators = {
+  LA: { name: "Louisiana", url: "https://rates.salestaxportal.com/public" },
+  TX: { name: "Texas", url: "https://gis.cpa.texas.gov/search/" }
+};
+
+function updateTaxLookup() {
+  const link = document.querySelector("#tax-rate-lookup");
+  if (!link) return;
+  const address = clean(state.setup.projectAddress).replace(/[,\s]+(?:US|USA|United States)$/i, "");
+  const stateName = address.match(/(?:,\s*|\s+)(LA|TX|Louisiana|Texas)(?:[,\s]+\d{5}(?:-\d{4})?)?$/i)?.[1].toUpperCase();
+  const locator = taxLocators[{ LOUISIANA: "LA", TEXAS: "TX" }[stateName] || stateName];
+  const hint = document.querySelector("#tax-rate-lookup-hint");
+  if (!locator) {
+    link.removeAttribute("href");
+    link.setAttribute("aria-disabled", "true");
+    hint.textContent = "Enter a Louisiana or Texas project address to use the lookup.";
+    return;
+  }
+  link.href = locator.url;
+  link.removeAttribute("aria-disabled");
+  hint.textContent = "Enter the project address in the " + locator.name + " locator, then copy the state and local rates here.";
+}
 const commercialsVP = "Business Unit VP of Pre-Construction and Commercials";
 const approvalBands = [
   { limit: 150000, roles: ["Project Manager"] },
@@ -442,7 +468,10 @@ function renderSetup() {
     const documents = [["contract", "Executed contract"], ["org", "Project org chart"], ["pesOrg", "PES corporate org chart"], ["notice", "Customer notification template"]];
     contents = '<div class="split setup-overview">' +
       card("Project and customer details", "Project records and executed contract", customer) +
-      card("Taxes and contract markups", "Enter verified rates from the project location and contract.", fields(...taxFields.map(([key, label]) => field("setup." + key, label, { type: "number" })))) +
+      card("Taxes and contract markups", "Enter verified rates from the project location and contract.",
+        fields(...taxFields.map(([key, label]) => field("setup." + key, label, { type: "number" }))) +
+        '<hr class="divider"><a id="tax-rate-lookup" class="button" target="_blank" rel="noopener noreferrer" aria-describedby="tax-rate-lookup-hint">Look up tax rates</a>' +
+        '<p id="tax-rate-lookup-hint" class="hint"></p>') +
       card("Project documents", "", '<div class="fields">' + documents.map(([key, label]) => upload("setup." + key, label, true)).join("") + "</div>") +
       card("Customer change form", "Attach the customer's form if required by the contract.", upload("setup.customerForm", "Choose form or drop it here", true)) +
       "</div>";
@@ -662,7 +691,7 @@ function pcoFields(path) {
     field(path + ".source", "Change source", { required: true }),
     field(path + ".identified", "Date of identification", { type: "date", required: true }),
     field(path + ".scope", "Description of change / scope", { type: "textarea", required: true, wide: true }),
-    field(path + ".approver", "Approver to advance PCO to CO", { required: true, placeholder: "Project Manager" }),
+    field("", "Approver to estimate", { value: pmRole, readonly: true }),
     field(path + ".basis", "Pricing basis", { type: "select", choices: ["Lump Sum", "T&M", "Unit Price"], required: true }),
     field(path + ".cost", "Preliminary cost impact (USD)", { type: "number", min: -1e12 }),
     field(path + ".days", "Preliminary schedule impact (calendar days)", { type: "number", step: 1 })
@@ -678,7 +707,7 @@ function pcoDocuments(path) {
 
 function pcoReview(record) {
   return details([["Title", record.title], ["Change source", record.source], ["Date identified", record.identified], ["Scope", record.scope],
-    ["Approver", record.approver], ["Pricing basis", record.basis], ["Estimated cost", clean(record.cost) ? dollars(record.cost) : "Pending"],
+    ["Approver to estimate", pmRole], ["Pricing basis", record.basis], ["Preliminary cost impact", clean(record.cost) ? dollars(record.cost) : "Pending"],
     ["Schedule impact", record.days], ["Schedule activity", record.activity || "Project Controls task required"],
     ["Documents", (record.files || []).map(file => file.name).join(", ") || (record.accLink ? "ACC document link" : "Pending")]]);
 }
@@ -703,9 +732,19 @@ function renderOpen(record, path) {
   ]) + actions(button("Log follow-up for PCM’s superior", "escalate")));
   return heading("Log", reference(record), record.title) + '<div class="summary">' + statusBadge("Open") + "</div>" +
     columns(card("Change details", "", pcoFields(path)) + pcoDocuments(path), references +
-      card("Advance to change order", "Record the PM’s decision before preparing the formal estimate.",
-        check(path + ".pmAdvance", "PM approval to advance is on record") + actions(primary("Advance to estimate", "advance-estimate")))) +
+      card("PM approval to estimate", "Waiting for the Project Manager's approval in My Work.",
+        actions(button("View approval task", "nav", { value: "work" })))) +
     actions(button("Save changes", "save-record"), button("Save new revision", "revise"));
+}
+
+function renderPCOApproval(record, path) {
+  const files = record.files || [];
+  const attachments = files.length ? '<ul class="files">' + files.map((file, index) =>
+    "<li>" + button(file.name, "download", { className: "text compact", value: path + ".files:" + index }) + "</li>").join("") + "</ul>" : "";
+  return heading("My Work", "Review PCO for Estimating", reference(record) + " · " + record.title, button("Back to My Work", "nav", { value: "work" })) +
+    columns(card("Potential change order", "", pcoReview(record) + attachments),
+      card("Project Manager decision", "Record the PM’s approval to open the CO estimate.",
+        actions(primary("Record PM approval to estimate", "approve-pco"))));
 }
 
 const numeric = { type: "number" };
@@ -919,14 +958,16 @@ function renderWork() {
     card("Workflow tasks", "", state.tasks.length ? table(["Change", "Task", "Owner", "Due", "Status"], [...state.tasks].reverse().map(task => [
       '<button class="row-link" type="button" data-action="open" data-value="' + task.record + '">PCO-' + task.record + '</button>',
       escapeHTML(task.label), escapeHTML(task.owner), escapeHTML(task.due || "—"),
-      task.done ? badge("Complete", "green") : button("Mark complete", "complete-task", { className: "compact", value: task.id })
+      task.done ? badge("Complete", "green") : task.id === task.record + "-" + pcoApprovalTask
+        ? button("Review PCO", "review-pco", { className: "compact", value: task.record })
+        : button("Mark complete", "complete-task", { className: "compact", value: task.id })
     ])) : '<p class="empty">No workflow tasks recorded.</p>');
 }
 
 function renderReference() {
   const entries = [
     ["Identify and notify", "Record the deviation against the approved baseline. Document the source, scope, identification date, and notice requirements. Track the customer notice and retain the supporting records."],
-    ["Potential change order", "Enter preliminary cost and schedule impacts. Link an activity or request one from Project Controls. Record PM approval before starting the formal estimate."],
+    ["Potential change order", "Enter preliminary cost and schedule impacts. Link an activity or request one from Project Controls. Creating a PCO assigns a task to the Project Manager in My Work. Record the PM’s approval to open the CO estimate."],
     ["Lump Sum", "Price the defined scope. Obtain supplier quotes where applicable. Prepare the customer package and confirm the required written authorization before the PM releases the work."],
     ["Time and Materials", "Agree rates, terms, and any ceiling. Track daily labor, equipment, and material records. Verify tickets and reconcile costs before settling the final value."],
     ["Budget and record", "Send the priced estimate to Project Controls. Confirm the phase code and established budget, assemble the customer package, and record PM approval before customer routing."],
@@ -941,7 +982,8 @@ function renderReference() {
 }
 
 function render(focus = false) {
-  const active = ["deviation", "draft", "record", "client-edit", "client-settings"].includes(view) ? "register" : view;
+  const active = ["deviation", "draft", "record", "client-edit", "client-settings"].includes(view) ? "register" :
+    view === "pco-approval" ? "work" : view;
   navigation.innerHTML = [["setup", "Setup"], ["register", "Log"], ["work", "My Work"], ["reference", "Process Reference"]].map(([key, label]) =>
     '<button type="button" class="nav-button" data-action="nav" data-value="' + key + '"' +
     (active === key ? ' aria-current="page"' : "") + ">" + escapeHTML(label) + "</button>").join("");
@@ -951,9 +993,11 @@ function render(focus = false) {
     setup: renderSetup, register: renderRegister, deviation: renderDeviation, draft: renderDraft,
     record: () => record.status === "Open" ? renderOpen(record, path) : renderCO(record, path),
     work: renderWork, reference: renderReference,
+    "pco-approval": () => renderPCOApproval(record, path),
     "client-edit": renderClientDetails, "client-settings": renderClientSettings
   };
   main.innerHTML = (storageUnavailable ? banner("Browser storage is unavailable. Keep this page open to retain changes from this session.") : "") + screens[view]();
+  updateTaxLookup();
   if (focus) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -976,6 +1020,10 @@ function task(record, key, label, owner, due = "") {
   const existing = state.tasks.find(item => item.id === id);
   if (existing) return;
   state.tasks.push({ id, record: record.id, label, owner, due, done: false });
+}
+
+function queuePCOApproval(record) {
+  task(record, pcoApprovalTask, "Approve PCO for estimating", pmRole);
 }
 
 function finishTask(record, key) {
@@ -1004,7 +1052,7 @@ function validInputs(ignoreRequired = false) {
 }
 
 function validPCO(record) {
-  return ["title", "source", "identified", "scope", "approver", "basis"].every(key => clean(record[key]));
+  return ["title", "source", "identified", "scope", "basis"].every(key => clean(record[key]));
 }
 
 function openRecord(id) {
@@ -1108,10 +1156,12 @@ function createPCO() {
   state.records.push(record);
   state.draft = {};
   log(record, "Created PCO-" + id + " Rev A");
+  queuePCOApproval(record);
+  log(record, "Assigned to the Project Manager for approval to estimate.");
   if (!clean(record.activity)) task(record, "activity", "Create a linked schedule activity", "Project Controls");
   const due = noticeDate(record);
   task(record, "notice", "Review and send the customer notice", "PCM", /^\d{4}-/.test(due) ? due : "");
-  persist("PCO-" + id + " Rev A added to the change log.");
+  persist("PCO-" + id + " Rev A assigned to the Project Manager for approval to estimate.");
   openRecord(id);
 }
 
@@ -1189,12 +1239,18 @@ function handleRecordAction(action) {
       task(record, "followup", "Review unresolved change follow-up", "PCM’s superior");
       persist("Follow-up added to My Work.");
       return;
-    case "advance-estimate":
-      if (!validInputs() || !validPCO(record) || !record.pmAdvance) return notify("Complete the change details and record PM approval first.", true);
+    case "approve-pco": {
+      if (view !== "pco-approval" || record.status !== "Open") return;
+      const approval = state.tasks.find(item => item.id === record.id + "-" + pcoApprovalTask);
+      if (!approval || approval.done || !validPCO(record)) return notify("Complete the PCO details before recording PM approval.", true);
       record.advanceDate = today();
+      finishTask(record, pcoApprovalTask);
       if (record.activity) finishTask(record, "activity");
-      transition(record, "Estimate", "PM approval to advance recorded.");
+      estimateTab = 0;
+      view = "record";
+      transition(record, "Estimate", "PM approval to estimate recorded. CO estimate opened.");
       return;
+    }
     case "request-budget": requestBudget(record); return;
     case "record-co":
       if (!validInputs() || !record.budgetConfirmed || record.budget.some(row => !clean(row.code) || clean(row.established) === "")) {
@@ -1263,7 +1319,6 @@ document.addEventListener("click", event => {
     case "start-pco":
       if (!validInputs() || !clean(state.draft.source) || !clean(state.draft.scope)) break;
       state.draft.identified ||= today();
-      state.draft.approver ||= "Project Manager";
       draftStep = 0;
       view = "draft";
       persist();
@@ -1278,6 +1333,10 @@ document.addEventListener("click", event => {
       break;
     case "create-pco": createPCO(); break;
     case "open": openRecord(value); break;
+    case "review-pco":
+      selected = Number(value);
+      if (rec()?.status === "Open") { view = "pco-approval"; render(true); }
+      break;
     case "client-edit":
       selected = Number(value);
       if (rec()) { view = "client-edit"; render(true); }
@@ -1311,7 +1370,7 @@ document.addEventListener("click", event => {
     }
     case "complete-task": {
       const entry = state.tasks.find(task => task.id === value);
-      if (entry) {
+      if (entry && entry.id !== entry.record + "-" + pcoApprovalTask) {
         entry.done = true;
         persist("Task marked complete.");
         render();
@@ -1332,6 +1391,7 @@ main.addEventListener("input", ({ target }) => {
   const path = target.dataset.bind;
   if (!path || (target.type === "number" && !target.validity.valid)) return;
   write(path, target.type === "checkbox" ? target.checked : target.value);
+  if (path === "setup.projectAddress") updateTaxLookup();
   updateTotals(path, target);
   persist();
 });
@@ -1359,6 +1419,9 @@ window.addEventListener("afterprint", () => {
   if (register) register.innerHTML = registerRows();
 });
 
+const savedTaskCount = state.tasks.length;
+state.records.filter(record => record.status === "Open").forEach(queuePCOApproval);
+if (state.tasks.length !== savedTaskCount) persist();
 render();
 
 });
