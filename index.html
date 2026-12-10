@@ -393,26 +393,37 @@ const taxFields = [
   ["fabricatorMarkup", "Fabricator markup (%)"], ["subcontractMarkup", "Subcontract markup (%)"]
 ];
 const taxLocators = {
-  LA: { name: "Louisiana", url: "https://rates.salestaxportal.com/public" },
-  TX: { name: "Texas", url: "https://gis.cpa.texas.gov/search/" }
+  LA: { name: "Louisiana", url: "https://rates.salestaxportal.com/public", stateRate: "5" },
+  TX: { name: "Texas", url: "https://gis.cpa.texas.gov/search/", stateRate: "6.25" }
 };
 
 function updateTaxLookup() {
   const link = document.querySelector("#tax-rate-lookup");
-  if (!link) return;
+  if (!link) return false;
   const address = clean(state.setup.projectAddress).replace(/[,\s]+(?:US|USA|United States)$/i, "");
   const stateName = address.match(/(?:,\s*|\s+)(LA|TX|Louisiana|Texas)(?:[,\s]+\d{5}(?:-\d{4})?)?$/i)?.[1].toUpperCase();
-  const locator = taxLocators[{ LOUISIANA: "LA", TEXAS: "TX" }[stateName] || stateName];
+  const code = { LOUISIANA: "LA", TEXAS: "TX" }[stateName] || stateName;
+  const locator = taxLocators[code];
+  const canFill = state.setup.stateTaxSource || clean(state.setup.stateTax) === "";
+  const rate = locator?.stateRate ?? "";
+  const source = locator ? code : "";
+  const changed = Boolean(canFill && (clean(state.setup.stateTax) !== rate || clean(state.setup.stateTaxSource) !== source));
+  if (changed) {
+    state.setup.stateTax = rate;
+    state.setup.stateTaxSource = source;
+    main.querySelector('[data-bind="setup.stateTax"]').value = rate;
+  }
   const hint = document.querySelector("#tax-rate-lookup-hint");
   if (!locator) {
     link.removeAttribute("href");
     link.setAttribute("aria-disabled", "true");
-    hint.textContent = "Enter a Louisiana or Texas project address to use the lookup.";
-    return;
+    hint.textContent = "Enter a Louisiana or Texas project address to fill the general state rate and open the local lookup.";
+  } else {
+    link.href = locator.url;
+    link.removeAttribute("aria-disabled");
+    hint.textContent = "The general " + locator.name + " state rate fills automatically if the field is blank. Use the locator to verify and enter the local rate.";
   }
-  link.href = locator.url;
-  link.removeAttribute("aria-disabled");
-  hint.textContent = "Enter the project address in the " + locator.name + " locator, then copy the state and local rates here.";
+  return changed;
 }
 const commercialsVP = "Business Unit VP of Pre-Construction and Commercials";
 const approvalBands = [
@@ -997,7 +1008,7 @@ function render(focus = false) {
     "client-edit": renderClientDetails, "client-settings": renderClientSettings
   };
   main.innerHTML = (storageUnavailable ? banner("Browser storage is unavailable. Keep this page open to retain changes from this session.") : "") + screens[view]();
-  updateTaxLookup();
+  if (updateTaxLookup()) persist();
   if (focus) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -1391,6 +1402,7 @@ main.addEventListener("input", ({ target }) => {
   const path = target.dataset.bind;
   if (!path || (target.type === "number" && !target.validity.valid)) return;
   write(path, target.type === "checkbox" ? target.checked : target.value);
+  if (path === "setup.stateTax") delete state.setup.stateTaxSource;
   if (path === "setup.projectAddress") updateTaxLookup();
   updateTotals(path, target);
   persist();
