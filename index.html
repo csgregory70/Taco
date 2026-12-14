@@ -106,6 +106,10 @@ textarea { min-height: 78px; resize: vertical; }
   border: 1px solid var(--control-line); background: var(--white); color: var(--navy); font-weight: 700; font-size: .84rem; border-radius: 6px; text-decoration: none;
 }
 .pm-actions { display: grid; grid-auto-rows: 1fr; gap: 16px; width: fit-content; max-width: 100%; margin: 16px 0 0 auto; }
+.review-approval { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.review-approval > .card { margin-top: 0; }
+.review-approval > .card[open], .review-approval > section.card { align-self: stretch; }
+.review-approval .pm-actions { width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
 .pm-actions .button { width: 100%; justify-content: center; text-align: center; }
 .button:hover { background: var(--soft); }
 .button[aria-disabled="true"] { cursor: default; opacity: .55; }
@@ -146,6 +150,16 @@ td:first-child, th:first-child { padding-left: 10px; }
 tfoot td { font-weight: 750; background: var(--soft); }
 .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row-link { color: var(--accent-dark); text-align: left; padding: 0; border: 0; background: none; font-weight: 750; }
+.review-overview .data-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 16px; }
+.review-overview .data-list div:not(:last-child) { padding-bottom: 4px; }
+.review-overview .data-list div:last-child { grid-column: 1 / -1; }
+@media (min-width: 901px) {
+  .review-overview.compact .data-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .review-overview:not(.compact) .data-list div:last-child { grid-column: span 2; }
+  .review-overview:not(.compact) .data-list div:nth-last-child(-n+3) { border-bottom: 0; padding-bottom: 0; }
+}
+@media (max-width: 900px) { .review-overview .data-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .review-overview .data-list { grid-template-columns: 1fr; } }
 .data-list { margin: 0; display: grid; gap: 12px; }
 .data-list div { padding-bottom: 9px; border-bottom: 1px solid var(--line); }
 .data-list div:last-child { padding-bottom: 0; border: 0; }
@@ -372,7 +386,14 @@ function supportingFiles(record) {
   return [...(record.files || []), ...(record.estimateFiles || [])];
 }
 
+function lockedEstimateSection(path) {
+  const [root, index, section] = path.split(".");
+  return root === "records" && ["pricing", "schedule"].includes(section) &&
+    (state.records[index]?.status !== "Estimate" || Boolean(state.records[index]?.controlsApproval));
+}
+
 function write(path, value) {
+  if (lockedEstimateSection(path)) return;
   if (lockedPCOField(path)) return;
   const keys = path.split(".");
   let target = state;
@@ -862,6 +883,8 @@ function clientRegisterHeader(sections, printing) {
     (columnCells.length ? "<tr>" + columnCells.join("") + "</tr>" : "") + "</thead>";
 }
 
+const controlsStatus = "Submitted to Project Controls";
+
 function registerRows(all = false) {
   const labels = all ? clientColumns : logColumns;
   const sections = (all ? clientSections : logSections).map(section => {
@@ -873,7 +896,13 @@ function registerRows(all = false) {
   });
   const visibleColumns = sections.flatMap(section => section.columns);
   const columnCount = visibleColumns.length;
-  const matches = state.records.map((record, index) => ({ record, entry: clientEntry(record), line: index + 1 })).filter(({ record, entry }) => {
+  const matches = state.records.map((record, index) => {
+    const entry = clientEntry(record);
+    if (!all && ["Budget", "Record"].includes(record.status) && entry.status === "Not Submitted") {
+      entry.status = controlsStatus;
+    }
+    return { record, entry, line: index + 1 };
+  }).filter(({ record, entry }) => {
     const text = [reference(record), "PCO-" + record.id, record.fcn, record.title, record.customerNumber, entry.amendmentNumber, phaseCodes(record)].join(" ").toLowerCase();
     return all || ((!filter || filter === entry.status) && text.includes(search.trim().toLowerCase()));
   });
@@ -974,7 +1003,7 @@ function renderRegister() {
     card("Dashboard", "", clientDashboard(buckets, total)) + "</div>" +
     '<div class="filter-bar"><input type="search" id="register-search" aria-label="Search CO Log" placeholder="Search by title, change number, or phase code" value="' +
     escapeHTML(search) + '"><select id="register-filter" aria-label="Filter by status"><option value="">All statuses</option>' +
-    clientStatuses.map(status => '<option' + (filter === status ? " selected" : "") + ">" + escapeHTML(status) + "</option>").join("") +
+    [...clientStatuses, controlsStatus].map(status => '<option' + (filter === status ? " selected" : "") + ">" + escapeHTML(status) + "</option>").join("") +
     '</select></div><div id="register-results">' + registerRows() + "</div>" + clientFooter(buckets, total) +
     '<dialog id="log-notes-dialog" aria-labelledby="log-notes-title"><form id="log-note-form" method="dialog">' +
     '<h2 id="log-notes-title">Add Log Note</h2><label class="field"><span>Note</span>' +
@@ -1175,9 +1204,21 @@ function estimateBreakdown(record) {
 const estimateTotal = record => round((record.estimatedBudget ?? estimateBreakdown(record))
   .reduce((total, row) => total + row.requested, 0));
 
+function reviewRows(rows, columns, group) {
+  if (!rows.length) return '<p class="small">No entries yet.</p>';
+  return table(["Row", ...columns.map(c => c.label), ...(group ? ["Amount ($)"] : [])],
+    rows.map((row, i) => [String(i + 1), ...columns.map(c =>
+      escapeHTML((c.type === "currency" ? currencyDisplay(row[c.key]) : clean(row[c.key])) || "—")),
+      ...(group ? [dollars(lineCost(group, row))] : [])]),
+    group ? totalRow("Subtotal", rows.reduce((sum, row) => sum + lineCost(group, row), 0), columns.length + 1) : "");
+}
+
 function pricingCard(group, path) {
   const [label, columns] = pricingGroups[group];
-  return card(group === "vendors" ? "Subcontractors" : label, "", editTable(path + ".pricing." + group, columns, { calculate: row => lineCost(group, row), group }));
+  const title = group === "vendors" ? "Subcontractors" : label;
+  const rowsPath = path + ".pricing." + group;
+  if (lockedEstimateSection(rowsPath)) return card(title, "Pricing locked after PM approval.", reviewRows(read(rowsPath) || [], columns, group));
+  return card(title, "", editTable(rowsPath, columns, { calculate: row => lineCost(group, row), group }));
 }
 
 const scheduleColumns = rowColumns([
@@ -1219,52 +1260,69 @@ function estimateApprovalKey(record) {
     ...(JSON.stringify(scheduleRows(record)) === JSON.stringify(legacySchedule(record)) ? [] : [scheduleRows(record)])]);
 }
 
-function handoffCards(record, missing) {
+function handoffCard(record, missing, review) {
   const approved = !missing.length && record.controlsApproval?.key === estimateApprovalKey(record);
   const disabled = Boolean(missing.length);
   const email = clean(state.setup.pmEmail);
-  const message = disabled ? budgetRequestMessage(missing) : approved ? "Ready to send to Project Controls." : "PM approval required before submission.";
-  return card("PM approval to submit to Project Controls",
+  const message = disabled ? budgetRequestMessage(missing) : approved ? "Ready to send to Project Controls." : "Record PM approval on the Review tab before submission.";
+  if (review) return reviewCard("PM approval to submit to Project Controls",
     approved ? "Approval recorded on " + record.controlsApproval.date : email ? "Request approval from " + email : "Enter the PM’s email in Setup or in the draft.",
     approved ? "Approved for " + dollars(estimateTotal(record)) :
-      '<div class="pm-actions">' + primary("Email PM for approval", "email-controls-approval", { disabled }) +
-      button("Record PM approval received", "approve-controls", { disabled }) + "</div>") +
-    card("Project Controls handoff", "Request a new phase code and budget for the full estimate.",
+      (disabled ? '<p class="hint">' + escapeHTML(message) + '</p>' : '') +
+      '<p class="hint" id="review-scroll-hint">Read the full estimate and scroll to the bottom of this sheet before emailing the PM for approval.</p>' +
+      '<div class="pm-actions">' + primary("Email PM for approval", "email-controls-approval", { disabled: true }) +
+      button("Record PM approval received", "approve-controls", { disabled }) + "</div>");
+  return card("Project Controls handoff", "Request a new phase code and budget for the full estimate.",
       '<p id="budget-request-status" class="hint" role="status">' + escapeHTML(message) + "</p>" +
-      actions(primary("Request phase code and budget", "request-budget", { disabled: !approved })));
+      '<div class="pm-actions">' + primary("Email Project Controls", "email-budget", { disabled: !approved }) +
+      button("Record handoff sent", "request-budget", { disabled: !approved }) + "</div>");
+}
+
+function reviewCard(title, subtitle, body) {
+  return '<details class="card" open><summary class="card-head">' + escapeHTML(title) +
+    (subtitle ? "<p>" + escapeHTML(subtitle) + "</p>" : "") +
+    '</summary><div class="card-body">' + body + '</div></details>';
+}
+
+function readOnlyOverview(record, compact = false) {
+  const model = state.setup;
+  const overview = '<div class="review-overview' + (compact ? ' compact' : '') + '">' + details([
+    ...(compact ? [] : [["Customer", model.customer], ["Customer contract number", model.contractNumber],
+      ["Customer work order", model.workOrder], ["Customer purchase order", model.purchaseOrder]]),
+    ["Primoris Job Number", model.job], ["Customer CO Number", record.customerNumber], ["Primoris CO Number", reference(record)],
+    ["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status],
+    ["Description of work", record.estimateScope ?? record.scope]
+  ]) + '</div>';
+  return overview;
 }
 
 function estimateDetails(record) {
-  const model = state.setup;
-  const overview = columns(details([
-    ["Customer", model.customer], ["Customer contract number", model.contractNumber],
-    ["Customer work order", model.workOrder], ["Customer purchase order", model.purchaseOrder],
-    ["Description of work", record.estimateScope ?? record.scope]
-  ]), details([
-    ["PIC job number", model.job], ["PIC CI number", record.ci], ["PIC CO number", record.fcn],
-    ["Predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision],
-    ["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status]
-  ]));
-  function reviewRows(rows, columns, group) {
-    if (!rows.length) return '<p class="small">No entries yet.</p>';
-    return table(["Row", ...columns.map(c => c.label), ...(group ? ["Amount ($)"] : [])],
-      rows.map((row, i) => [String(i + 1), ...columns.map(c =>
-        escapeHTML((c.type === "currency" ? currencyDisplay(row[c.key]) : clean(row[c.key])) || "—")),
-        ...(group ? [dollars(lineCost(group, row))] : [])]),
-      group ? totalRow("Subtotal", rows.reduce((sum, row) => sum + lineCost(group, row), 0), columns.length + 1) : "");
-  }
+  const overview = readOnlyOverview(record);
   const sections = Object.entries(pricingGroups).map(([group, [label, columns]]) =>
-    card(group === "vendors" ? "Subcontractors" : label, "", reviewRows(record.pricing?.[group] || [], columns, group))).join("");
+    reviewCard(group === "vendors" ? "Subcontractors" : label, "", reviewRows(record.pricing?.[group] || [], columns, group))).join("");
   return '<details class="card" open><summary class="card-head">Estimate details (read-only)</summary><div class="card-body">' +
-    card("Overview", "", overview) + sections +
-    card("Schedule", "Extensions in calendar days", reviewRows(scheduleRows(record), scheduleColumns)) + '</div></details>';
+    reviewCard("Overview", "", overview) + sections +
+    reviewCard("Schedule", "Extensions in calendar days", reviewRows(scheduleRows(record), scheduleColumns)) + '</div></details>';
 }
 
-function estimateReview(record) {
-  const breakdown = estimateBreakdown(record);
-  return card("Estimate summary", "", table(["Cost category", "Estimated cost ($)"],
-      breakdown.map(row => [escapeHTML(row.scope), dollars(row.requested)]), totalRow("Estimate total", estimateTotal(record), 1))) +
-    estimateDetails(record);
+function estimateSummary(record, breakdown = estimateBreakdown(record), panel = card) {
+  const extensions = scheduleRows(record).filter(row => clean(row.project) !== "");
+  const days = extensions.reduce((sum, row) => sum + num(row.project), 0);
+  const extension = extensions.length ? days + (days === 1 ? " calendar day" : " calendar days") : "—";
+  return panel("Estimate summary", "", table(["Cost category", "Estimated cost ($)"],
+      breakdown.map(row => [escapeHTML(row.scope), dollars(row.requested)]), totalRow("Estimate total", estimateTotal(record), 1) +
+      '<tr><td>Total project extension</td><td class="money">' + extension + '</td></tr>'));
+}
+
+function estimateDecision(record, review) {
+  const breakdown = record.estimatedBudget ?? estimateBreakdown(record);
+  const summary = estimateSummary(record, breakdown, review ? reviewCard : card);
+  const handoff = record.status === "Estimate" ? handoffCard(record, missingBudgetRequirements(record, breakdown), review) :
+    review ? reviewCard("PM approval to submit to Project Controls", "Read-only",
+      details([["Approval date", record.controlsApproval?.date || "Not recorded"]])) :
+    card("Project Controls handoff", "Read-only", details([["Request", "Phase code, budget and schedule update"],
+      ["Handoff date", record.history.find(entry => entry.text.startsWith("Phase code and budget requested"))?.date || "Not recorded"]]));
+  return '<div class="split review-approval">' + summary + handoff + '</div>' + (review ? estimateDetails(record) : "");
 }
 
 function renderEstimate(record, path) {
@@ -1274,23 +1332,26 @@ function renderEstimate(record, path) {
     '<div class="open-change">' + columns(card("Change order record", "", fields(
       field("", "Customer", { value: model.customer, readonly: true }), field("", "Customer contract number", { value: model.contractNumber, readonly: true }),
       field("", "Customer work order", { value: model.workOrder, readonly: true }), field("", "Customer purchase order", { value: model.purchaseOrder, readonly: true }),
-      field("", "PIC job number", { value: model.job, readonly: true, wide: true }),
+      field("", "Primoris Job Number", { value: model.job, readonly: true, wide: true }),
       field(path + ".estimateScope", "Description of work", { value: record.estimateScope ?? record.scope, type: "textarea", wide: true, required: true })
-    )), card("Approval and CO log", "", details([["Predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision], ["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status]]) +
-      '<div style="margin-top:16px">' + fields(field(path + ".ci", "PIC CI number"), field(path + ".fcn", "PIC CO number")) + '</div>')) + '</div>',
+    )), card("Approval and CO log", "", details([["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status]]) +
+      '<div style="margin-top:16px">' + fields(field(path + ".customerNumber", "Customer CO Number"), field("", "Primoris CO Number", { value: reference(record), readonly: true })) + '</div>')) + '</div>',
     (record.basis === "T&M" ? banner("Timekeeping import requires a connection. Enter verified PCO-tagged hours here.") : "") + pricingCard("direct", path),
     pricingCard("indirect", path),
     pricingCard("owned", path) + pricingCard("motor", path) + pricingCard("other", path),
     pricingCard("materials", path),
     pricingCard("vendors", path),
-    card("Schedule", "Enter extensions in calendar days.", editTable(path + ".schedule.rows", scheduleColumns, { group: "schedule" })),
-    estimateTab === 7 ? estimateReview(record) : "",
-    estimateTab === 8 ? '<div id="controls-approval" class="split">' + handoffCards(record, missingBudgetRequirements(record, estimateBreakdown(record))) + '</div>' : ""
+    record.controlsApproval ? card("Schedule", "Schedule locked after PM approval. Extensions in calendar days.", reviewRows(scheduleRows(record), scheduleColumns)) :
+      card("Schedule", "Enter extensions in calendar days.", editTable(path + ".schedule.rows", scheduleColumns, { group: "schedule" })),
+    estimateTab === 7 ? estimateDecision(record, true) : "",
+    estimateTab === 8 ? estimateDecision(record, false) : ""
   ];
   return tabs(estimateTabs, estimateTab, "estimate-tab") + pages[estimateTab];
 }
 
 let phaseView = null;
+let pricingView = 0;
+const postHandoffTabs = ["", ...estimateTabs.slice(0, 6), "Review", "Submit"];
 const stageTitles = {
   Estimate: "Change Order Estimate", Budget: "Establish the Change Order Budget",
   Record: "Record the Change Order", Submit: "Submit for Customer Approval",
@@ -1301,12 +1362,13 @@ const phaseCodes = record => (record.budget || []).map(row => row.code).filter(B
 
 function budgetEmailDraft(record, requested, forPM = false) {
   return {
-    subject: (forPM ? "Approval to submit to Project Controls" : "Phase code and budget request") + " | Job " + state.setup.job + " | " + reference(record),
+    subject: (forPM ? "Approval to submit to Project Controls" : "Phase code, budget and schedule update request") + " | Job " + state.setup.job + " | " + reference(record),
     body: [
       forPM ? "Hello," : "Project Controls,",
       "",
       forPM ? "Please reply to confirm approval to submit this estimate to Project Controls for a phase code and budget." :
         "Please open a phase code for the change below, establish the requested budget, and confirm the assigned code and budget.",
+      ...(forPM ? [] : ["", "Please also update the project schedule based on the PM-approved estimate below. Add the new work, adjust the listed activities by the indicated calendar days, and reflect any project extension in the completion date."]),
       "",
       "Project: " + projectTitle + " (Job " + state.setup.job + ")",
       "Change: " + reference(record) + " — " + record.title,
@@ -1325,20 +1387,12 @@ function budgetEmailDraft(record, requested, forPM = false) {
   };
 }
 
-function budgetEmailCard(record, path) {
-  const draft = record.budgetEmailDraft || budgetEmailDraft(record, estimateTotal(record));
+function budgetEmailLink(draft) {
   const email = clean(state.setup.projectControlsEmail);
   const recipient = /^[^@\s]+@[^@\s]+$/.test(email) ? email : "";
   const mailto = "mailto:" + encodeURIComponent(recipient).replace("%40", "@") +
     "?subject=" + encodeURIComponent(draft.subject) + "&body=" + encodeURIComponent(draft.body);
-  const originalCount = record.files?.length || 0;
-  const attachments = supportingFiles(record).map((file, index) =>
-    "<li>" + button(file.name, "download", { className: "text compact", value: index < originalCount ? path + ".files:" + index : path + ".estimateFiles:" + (index - originalCount) }) + "</li>");
-  return card("Project Controls email draft", recipient ? "To: " + recipient : "Add the Project Controls email in Setup or enter it in the draft.",
-    fields(field("", "Email subject", { value: draft.subject, readonly: true, wide: true }),
-      field("", "Email body", { value: draft.body, type: "textarea", readonly: true, wide: true })) +
-    (attachments.length ? '<p class="small">Add the supporting files to the draft before sending.</p><ul class="files">' + attachments.join("") + "</ul>" : "") +
-    actions('<a class="button" data-budget-email href="' + escapeHTML(mailto) + '">Open email draft</a>'));
+  return { recipient, mailto };
 }
 
 function budgetStage(record, path) {
@@ -1348,7 +1402,6 @@ function budgetStage(record, path) {
       escapeHTML(row.scope), dollars(row.requested),
       control(path + ".budget." + index + ".established", "Established budget " + (index + 1), { ...currency, required: true })
     ])) + '<p class="small">Requested total ' + dollars(estimateTotal(record)) + "</p>"),
-  budgetEmailCard(record, path) +
   card("Project Controls confirmation", "", check(path + ".budgetConfirmed", "Project Controls opened the phase code and established the budget") +
     actions(record.co ? button("Save new revision", "revise") : "", primary("Send for PM approval", "record-co"))));
 }
@@ -1426,8 +1479,9 @@ let historyFilterKey = "";
 let historyFilters = {};
 const pricingSheets = { direct: "Direct Labor", indirect: "Indirect labor", owned: "Equipment", motor: "Equipment", other: "Equipment", materials: "Materials", vendors: "Subcontractors" };
 function activityHistory(record, resultsOnly = false) {
-  const sheet = record.status === "Estimate" ? estimateTabs[estimateTab] : "";
+  const sheet = record.status === "Estimate" ? estimateTabs[estimateTab] : postHandoffTabs[pricingView];
   const key = record.id + ":" + sheet;
+  const overview = sheet === "Overview";
   if (historyFilterKey !== key) {
     historyFilterKey = key;
     historyFilters = {};
@@ -1443,24 +1497,23 @@ function activityHistory(record, resultsOnly = false) {
     }
     number = entry.number ?? number;
     revision = entry.revision ?? revision;
-    return { ...entry, number, revision };
-  }).filter(entry => {
     let source = entry.sheet;
     if (source === "Labor") source = entry.text.startsWith("Indirect labor row ") ? "Indirect labor" : "Direct Labor";
     if (source === "Review and submit" || (!source && /^(PM approved submission to Project Controls|Phase-code request prepared)/.test(entry.text))) source = "Submit";
-    return !sheet || source === sheet;
-  });
+    return { ...entry, number, revision, source: source || "General" };
+  }).filter(entry => overview || !sheet || entry.source === sheet);
   if (!entries.length) return '<p class="small">No activity recorded.</p>';
-  const rows = entries.reverse().filter(entry => ["date", "number", "revision"].every(field =>
+  const rows = entries.reverse().filter(entry => ["date", "number", "revision", "source"].every(field =>
     !historyFilters[field] || entry[field] === historyFilters[field]) &&
     entry.text.toLowerCase().includes(clean(historyFilters.text).toLowerCase()));
-  const results = rows.length ? table(["Date", "Time (UTC)", "Change Ref.", "Revision", "Activity"], rows.map(entry =>
-    [entry.date, entry.time?.slice(0, 8) || "—", entry.number, entry.revision, entry.text].map(value => escapeHTML(value)))) : '<p>No matching activity.</p>';
+  const results = rows.length ? table(["Date", "Time (UTC)", "Change Ref.", "Revision", ...(overview ? ["Tab"] : []), "Activity"], rows.map(entry =>
+    [entry.date, entry.time?.slice(0, 8) || "—", entry.number, entry.revision, ...(overview ? [entry.source] : []), entry.text].map(value => escapeHTML(value)))) : '<p>No matching activity.</p>';
   if (resultsOnly) return results;
   const select = (field, label) => '<select data-history="' + field + '" aria-label="Filter by ' + label + '"><option value="">All ' + label + '</option>' +
     [...new Set(entries.map(entry => entry[field]))].map(value => '<option' + (historyFilters[field] === value ? " selected" : "") +
       '>' + escapeHTML(value) + '</option>').join("") + '</select>';
   return '<div class="history-filters">' + select("date", "dates") + select("number", "change refs.") + select("revision", "revisions") +
+    (overview ? select("source", "tabs") : "") +
     '<input type="search" data-history="text" aria-label="Search activity" placeholder="Search activity" value="' +
     escapeHTML(historyFilters.text || "") + '"></div><div id="history-results">' + results + '</div>';
 }
@@ -1494,26 +1547,34 @@ function logPricingChange(path, action, index, before) {
 }
 
 function renderCO(record, path) {
-  const historyTitle = record.status === "Estimate" ? estimateTabs[estimateTab] + " History" : "Activity history";
+  const sheet = record.status === "Estimate" ? estimateTabs[estimateTab] : postHandoffTabs[pricingView];
+  const historyTitle = sheet === "Overview" ? "Estimate History" : sheet ? sheet + " History" : "Activity history";
   const furthest = record.status === "Closed" ? 5 : stages.indexOf(record.status);
   const index = phaseView ?? furthest;
   const stage = stages[index];
   const history = index < furthest;
-  let body = history ? card(stage + " summary", "", details([
+  const pricing = record.status !== "Estimate" && pricingView;
+  const pricingNav = record.status === "Estimate" ? "" :
+    stage === "Estimate" ? tabs(postHandoffTabs.slice(1), pricingView - 1, "estimate-history-tab") :
+    tabs([history ? stage + " summary" : stage, ...postHandoffTabs.slice(1)], pricingView, "pricing-view");
+  let body = pricing && sheet === "Overview" ? card("Overview", "Read-only", readOnlyOverview(record, true)) :
+    pricing && ["Review", "Submit"].includes(sheet) ? estimateDecision(record, sheet === "Review") :
+    pricing ? Object.keys(pricingSheets).filter(group => pricingSheets[group] === sheet)
+    .map(group => pricingCard(group, path)).join("") : history ? card(stage + " summary", "", details([
     ["PCO predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision], ["Current status", record.status],
     ["Phase codes", phaseCodes(record)], ["Priced estimate", dollars(estimateTotal(record))],
     ["Established budget", dollars(established(record))], ["Customer authorization date", record.customerDate]
   ])) : phaseRenderers[record.status](record, path);
-  if (!history && !["Closed", "Estimate"].includes(record.status)) {
+  if (!pricing && !history && !["Closed", "Estimate"].includes(record.status)) {
     body += actions(button("Save changes", "save-record"));
   }
   return heading("CO Log", stageTitles[history ? stage : record.status], reference(record) + " · " + record.title) +
     '<div class="summary">' + statusBadge(record.status) + badge(record.basis, "neutral") + "</div>" +
-    tabs(stages, index, "phase-tab", furthest) + body +
-    (record.status === "Estimate" && estimateTabs[estimateTab] !== "Review" ? "" :
-      (record.status === "Estimate" ? '<details class="card"><summary class="card-head">' : '<details><summary>') +
+    tabs(stages, index, "phase-tab", furthest) + pricingNav + body +
+    (stage === "Estimate" || pricing ? "" :
+      '<details><summary>' +
       'Approved PCO-' + escapeHTML(record.id) + ' Rev ' + escapeHTML(record.pcoRevision) + ' (read-only)</summary>' +
-      (record.status === "Estimate" ? '<div class="card-body">' : '<div>') +
+      '<div>' +
       pcoReview(record) + (record.files || []).map((file, i) => button(file.name, "download", { value: path + ".files:" + i })).join("") + '</div></details>') +
     '<details class="card" id="activity-history"' + (main.querySelector("#activity-history")?.open === false ? "" : " open") +
     '><summary class="card-head">' + historyTitle + '</summary><div class="card-body">' + activityHistory(record) + '</div></details>';
@@ -1606,6 +1667,25 @@ function renderReference() {
       '<li>500-PR-503-0001 Change Management, Rev C</li><li>Lump Sum Change Order Process</li><li>Time and Materials Change Order Process</li></ul>');
 }
 
+let reviewObserver;
+function watchReviewEnd() {
+  reviewObserver?.disconnect();
+  const hint = main.querySelector("#review-scroll-hint");
+  if (!hint) return;
+  const end = document.createElement("div");
+  end.style.height = "1px";
+  main.append(end);
+  const email = main.querySelector('[data-action="email-controls-approval"]');
+  const approval = main.querySelector('[data-action="approve-controls"]');
+  reviewObserver = new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting || !end.isConnected) return;
+    observer.disconnect();
+    hint.textContent = "You’ve reached the bottom. Confirm you’ve read the full estimate before emailing the PM.";
+    email.disabled = approval.disabled;
+  });
+  reviewObserver.observe(end);
+}
+
 function render(focus = false) {
   const active = ["deviation", "draft", "record", "client-edit"].includes(view) ? "register" :
     view === "pco-approval" ? "work" : view === "rfi-edit" ? "rfi" : view;
@@ -1627,6 +1707,7 @@ function render(focus = false) {
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
+  watchReviewEnd();
 }
 
 function nextRevision(revision) {
@@ -1662,6 +1743,7 @@ function log(record, text, sheet) {
 }
 
 function transition(record, status, message, sheet) {
+  pricingView = 0;
   record.status = status;
   phaseView = null;
   log(record, message, sheet);
@@ -1682,6 +1764,7 @@ function validPCO(record) {
 }
 
 function openRecord(id) {
+  pricingView = 0;
   selected = Number(id);
   if (!rec()) return;
   estimateTab = 0;
@@ -1802,7 +1885,7 @@ function createPCO() {
   openRecord(id);
 }
 
-function requestBudget(record) {
+function requestBudget(record, draftOnly = false) {
   if (record.status !== "Estimate") return;
   if (!validInputs()) return;
   const breakdown = estimateBreakdown(record);
@@ -1810,13 +1893,16 @@ function requestBudget(record) {
   if (missing.length) return notify(budgetRequestMessage(missing), true);
   if (record.controlsApproval?.key !== estimateApprovalKey(record)) return notify("Record PM approval for this estimate first.", true);
   const requested = round(breakdown.reduce((total, row) => total + row.requested, 0));
+  if (draftOnly) {
+    window.location.href = budgetEmailLink(budgetEmailDraft(record, requested)).mailto;
+    return;
+  }
   record.estimatedBudget = breakdown;
   record.budget = [{ code: "", scope: record.title, requested, established: "" }];
   record.budgetEmailDraft = budgetEmailDraft(record, requested);
   task(record, phaseCodeTask, "Open phase code and establish budget · " + dollars(requested), "Project Controls");
   if (record.activity) task(record, "schedule", "Update and monitor activity " + record.activity, "Project Controls");
-  transition(record, "Budget", "Phase-code request prepared. Review and send the Project Controls email draft.", "Submit");
-  main.querySelector("[data-budget-email]").click();
+  transition(record, "Budget", "Phase code and budget requested from Project Controls.", "Submit");
 }
 
 function startApproval(record) {
@@ -1902,6 +1988,7 @@ function handleRecordAction(action) {
       if (missing.length) return notify(budgetRequestMessage(missing), true);
       const total = estimateTotal(record);
       if (action === "email-controls-approval") {
+        if (!main.querySelector('[data-action="email-controls-approval"]:enabled')) return;
         const email = clean(state.setup.pmEmail);
         const recipient = /^[^@\s,;]+@[^@\s,;]+$/.test(email) ? email : "";
         const draft = budgetEmailDraft(record, total, true);
@@ -1910,11 +1997,12 @@ function handleRecordAction(action) {
         return;
       }
       record.controlsApproval = { key: estimateApprovalKey(record), date: today() };
-      log(record, "PM approved submission to Project Controls for " + dollars(total) + ".", "Submit");
+      log(record, "PM approved submission to Project Controls for " + dollars(total) + ".", "Review");
       persist("PM approval recorded.");
       render();
       return;
     }
+    case "email-budget": requestBudget(record, true); return;
     case "request-budget": requestBudget(record); return;
     case "record-co":
       if (!validInputs() || !record.budgetConfirmed || record.budget.some(row => !clean(row.code) || clean(row.established) === "")) {
@@ -1951,6 +2039,7 @@ function handleRecordAction(action) {
 }
 
 function changeRow(action, value) {
+  if (lockedEstimateSection(value)) return;
   const [path, index] = value.split(":");
   const rows = read(path) || [];
   if (action === "add-row") {
@@ -1979,7 +2068,9 @@ document.addEventListener("click", event => {
       break;
     case "setup-tab": setupTab = Number(value); render(); break;
     case "estimate-tab": estimateTab = Number(value); render(); break;
-    case "phase-tab": phaseView = Number(value); render(); break;
+    case "phase-tab": phaseView = Number(value); pricingView = phaseView === 0 && rec().status !== "Estimate" ? 1 : 0; render(); break;
+    case "estimate-history-tab": pricingView = Number(value) + 1; render(); break;
+    case "pricing-view": pricingView = Number(value); render(); break;
     case "save-setup": {
       if (!validInputs()) break;
       persist("Project setup saved.");
@@ -2137,7 +2228,7 @@ main.addEventListener("input", ({ target }) => {
     return;
   }
   const path = target.dataset.bind;
-  if (!path) return;
+  if (!path || lockedEstimateSection(path)) return;
   let value = target.type === "checkbox" ? target.checked : target.value;
   if (target.hasAttribute("data-currency-min")) {
     const entered = clean(target.value);
@@ -2163,7 +2254,7 @@ main.addEventListener("input", ({ target }) => {
 
 main.addEventListener("change", ({ target }) => {
   const fieldKey = target.dataset.bind?.split(".").at(-1);
-  const labels = { ci: "PIC CI number", fcn: "PIC CO number", estimateScope: "Description of work" };
+  const labels = { customerNumber: "Customer CO Number", estimateScope: "Description of work" };
   if (labels[fieldKey] && view === "record" && rec()?.status === "Estimate") {
     const before = clean(target.defaultValue);
     const after = clean(rec()[fieldKey]);
