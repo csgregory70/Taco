@@ -1391,11 +1391,12 @@ function budgetStage(record, path) {
   const unchanged = delta === 0;
   const send = actions(primary("Send for PM approval", "record-co"));
   const budget = card("Phase-code budget", record.revision ? controlsRequest(record) : "",
-    table(["Phase code", "Budget item", delta == null ? "Requested ($)" : "Prior budget ($)", "Established ($)"],
+    table(["Phase code", "Budget item", delta == null ? "Requested ($)" : "Prior budget ($)", ...(record.revision ? ["Established ($)"] : [])],
     (record.budget || []).map((row, index) => [
       control(path + ".budget." + index + ".code", "Assigned phase code " + (index + 1), { required: true, readonly: delta != null }),
       escapeHTML(row.scope), dollars(delta == null ? row.requested : row.priorBudget),
-      control(path + ".budget." + index + ".established", "Established budget " + (index + 1), { ...currency, required: true, readonly: unchanged })
+      ...(record.revision ? [control(path + ".budget." + index + ".established", "Established budget " + (index + 1),
+        { ...currency, required: true, readonly: unchanged })] : [])
     ])) + '<p class="small">Requested total ' + dollars(estimateTotal(record)) + "</p>" +
     (record.revision ? '<hr class="divider">' + details([["Schedule", scheduleSummary(record)]]) : send));
   if (!record.revision) return budget;
@@ -2187,8 +2188,8 @@ function handleRecordAction(action) {
     case "record-co": {
       if (!validInputs()) return;
       const codes = record.budget.map(row => clean(row.code).toLowerCase());
-      const missing = record.budget.findIndex((row, i) => !codes[i] || clean(row.established) === "");
-      if (missing >= 0) return warnField("budget." + missing + (codes[missing] ? ".established" : ".code"), "Enter the phase code and established budget.");
+      const missing = codes.indexOf("");
+      if (missing >= 0) return warnField("budget." + missing + ".code", "Enter the phase code.");
       const duplicate = codes.findIndex((code, i) => codes.indexOf(code) !== i);
       if (duplicate >= 0) return warnField("budget." + duplicate + ".code", "Use a distinct phase code for each budget row.");
       if (record.revision && round(established(record)) < estimateTotal(record)) {
@@ -2196,6 +2197,11 @@ function handleRecordAction(action) {
       }
       if (record.revision && !record.budgetConfirmed) return warnField("budgetConfirmed", "Confirm Project Controls acknowledgment and the established budget.");
       if (record.revision && !record.scheduleConfirmed) return warnField("scheduleConfirmed", "Confirm the schedule review with Project Controls.");
+      if (!record.revision) {
+        for (const row of record.budget) {
+          if (!clean(row.established)) row.established = row.requested;
+        }
+      }
       record.budgetConfirmed = true;
       record.controlsDate = today();
       defaultCustomerValue(record);
