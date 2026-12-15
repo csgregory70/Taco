@@ -1498,9 +1498,7 @@ function requestDetails(record, path, readOnly) {
     requestCostSummary(record, costs) +
     (record.revision ? '<details open><summary>Revision changes</summary>' + details(revisionFacts(record), "budget-summary") + '</details>' : "") +
     '<details><summary>Estimate details</summary>' + details([["PM estimate approval", record.controlsApproval?.date]]) +
-      estimateTotals(record) + lines +
-      (record.approvedRates ? reviewCard("Taxes and markups", "", details(taxFields.map(([key, label]) =>
-        [label, record.approvedRates[key]]), "budget-summary")) : "") + '</details>' +
+      estimateTotals(record) + lines + '</details>' +
     '<section><h2>Schedule estimate (calendar days)</h2>' + reviewRows(scheduleRows(record), scheduleColumns) + '</section>' +
     '<section><h2>Supporting documents</h2>' + recordDocuments(record, path) + '</section></div>');
 }
