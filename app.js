@@ -1591,14 +1591,18 @@ function renderWork() {
 function renderReference() {
   const entries = [
     ["Identify and notify", "Record the deviation against the approved baseline. Document the source, scope, identification date, and notice requirements. Track the customer notice and retain the supporting records."],
-    ["Potential change order", "Enter preliminary cost and schedule impacts. Link an activity or request one from Project Controls. Creating a PCO assigns a task to the Project Manager in My Work. Record the PM’s approval to open the CO estimate."],
+    ["Potential change order", "Select the PCO category and pricing basis. Record the preliminary impacts and schedule activity. Creating a PCO assigns PM review and optional customer notice tasks in My Work. PM approval opens estimating."],
     ["Lump Sum", "Price the defined scope. Obtain supplier quotes where applicable. Prepare the customer package and confirm the required written authorization before the PM releases the work."],
     ["Time and Materials", "Agree rates, terms, and any ceiling. Track daily labor, equipment, and material records. Verify tickets and reconcile costs before settling the final value."],
-    ["Budget and record", "Send the priced estimate to Project Controls. Confirm the phase code and established budget, assemble the customer package, and record PM approval before customer routing."],
+    ["Budget and record", "PM budget approval converts the PCO to CO Rev A and creates the Project Controls submittal task. Confirm the phase codes and budget, assemble the package and record PM approval before customer routing."],
+    ["Revisions", "Before customer issuance, choose Rev from the CO Log menu. Every revision needs fresh PM approval and Project Controls acknowledgment and schedule review. Adjust an established budget only by the difference."],
+    ["Customer changes", "Enter the same customer number on the Record tab or CO Log to link contractor COs. Use Customer details in the row menu to record shared approvals and amendments. Each CO keeps its own value and revision history."],
     ["Submit and monitor", "Route the customer package using the project’s approval limits. Retain written approval and payment responsibility. Track actual costs against allocated phase-code budgets."],
     ["Close", "Record completion and final cost. Log the schedule update, Viewpoint update, customer notification, and payment notice. Track customer acceptance and payment with the closeout records."]
   ];
-  return heading("Process Reference", "Change Management Process", "Project workflows and approval checkpoints.") +
+  return heading("Process Reference", "Change Order Management", "Project workflows and approval checkpoints.",
+    actions('<a class="button" href="COM_Workflow.svg" target="_blank" rel="noopener">COM_Workflow</a>',
+      '<a class="button" href="COM_Relationships.svg" target="_blank" rel="noopener">Application relationships</a>')) +
     card("Workflow guide", "", '<div class="stack">' + entries.map(([title, description]) => "<details><summary>" + escapeHTML(title) +
       '</summary><p class="small">' + escapeHTML(description) + "</p></details>").join("") + "</div>") +
     card("Source examples", "", '<ul class="small"><li>Change Management Wireframes</li><li>500-FM-00-0003 Field Change Notice Log</li>' +

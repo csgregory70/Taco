@@ -11,6 +11,7 @@ const host = "127.0.0.1:" + port;
 const origin = "http://" + host;
 const folder = process.env.TACO_DATA_DIR || join(process.env.LOCALAPPDATA || homedir(), "Taco-Revisions");
 const files = new Map(Object.entries({"/":"text/html","/index.html":"text/html","/styles.css":"text/css",
+  "/COM_Workflow.svg":"image/svg+xml","/COM_Relationships.svg":"image/svg+xml",
   "/model.js":"text/javascript","/workspace.js":"text/javascript","/app.js":"text/javascript","/psc-logo.jpg":"image/jpeg"}));
 const token = randomBytes(32).toString("hex");
 let workspace;
