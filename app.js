@@ -7,7 +7,7 @@ const money = new Intl.NumberFormat("en-US", {
 });
 const stages = ["Estimate", "Budget", "Record", "Submit", "Monitor", "Close"];
 const setupTabs = ["Overview", "DOA", "Labor Rates", "Equipment Rates"];
-const estimateTabs = ["Overview", "Direct Labor", "Indirect labor", "Equipment", "Materials", "Subcontractors", "Schedule", "Review", "Submit", "Revision"];
+const estimateTabs = ["Overview", "Direct Labor", "Indirect labor", "Equipment", "Materials", "Subcontractors", "Schedule", "Review", "Submit"];
 const pcoApprovalTask = "approve-to-estimate";
 const budgetApprovalTask = "approve-budget";
 const controlsHandoffTask = "submit-to-controls";
@@ -626,7 +626,7 @@ function registerRows(all = false) {
     if (!all && ["Budget", "Record"].includes(record.status) && entry.status === "Not Submitted") {
       entry.status = controlsStatus;
     }
-    return { record, entry, line: index + 1 };
+    return { record, current, entry, line: index + 1 };
   }).filter(({ record, entry }) => {
     const text = [reference(record), "PCO-" + record.id, record.fcn, record.title, record.customerNumber,
       entry.amendmentNumber, phaseCodes(record), record.pcoCategory, record.pcoSubcategory].join(" ").toLowerCase();
@@ -642,7 +642,7 @@ function registerRows(all = false) {
       return direction * logCollator.compare(a, b);
     });
   }
-  const rows = matches.map(({ record, entry, line }) => {
+  const rows = matches.map(({ record, current, entry, line }) => {
     const values = [record.customerNumber, record.basis, entry.status, record.title, record.scope, record.coRevision || record.pcoRevision,
       clientCurrency(entry.value), entry.delay, entry.sentDate, entry.sentTo, entry.startDate, entry.completionDate,
       entry.preliminaryType, entry.preliminaryDate, clientCurrency(entry.approvedValue), entry.approvalDate, entry.approvedBy,
@@ -652,7 +652,9 @@ function registerRows(all = false) {
       '<button type="button" class="button register-row-action" popovertarget="' + menuId +
       '" aria-label="Actions for ' + escapeHTML(reference(record)) + '">…</button>' +
       '<div class="log-actions" id="' + menuId + '" popover>' +
-      button(record.status === "Open" ? "Revise PCO" : "Rev", "open-revision", { className: "text compact", value: record.id }) +
+      button(current.status === "Open" ? "Revise PCO" : "Rev", "open-revision",
+        { className: "text compact", value: current.id, disabled: !canRevise(current) }) +
+      (current.co ? button("Revision History", "revision-history", { className: "text compact", value: current.id }) : "") +
       button("Customer details", "client-edit", { className: "text compact", value: record.id }) +
       "</div><span>" + line + "</span></div>";
     const number = escapeHTML(record.fcn || changeNumber(record));
@@ -690,6 +692,7 @@ function refreshCustomerLink(input) {
   const row = updated.content.querySelector('[data-bind="' + input.dataset.bind + '"]')?.closest("tr");
   if (row) {
     const cells = input.closest("tr").cells;
+    cells[0].querySelector('[data-action="open-revision"]').disabled = row.querySelector('[data-action="open-revision"]').disabled;
     for (let i = 4; i < cells.length; i++) cells[i].textContent = row.cells[i].textContent;
   } else {
     main.querySelector("#register-results").replaceChildren(updated.content);
@@ -883,15 +886,16 @@ function renderDraft() {
 }
 
 function renderOpen(record, path) {
+  const revising = view === "revision";
   const references = card("Routing and alerts", "", details([
     ["Preliminary approval route", routeFor(record.cost)], ["Contract notice deadline", noticeDate(record)],
     ["Schedule activity", record.activity || "Not linked"],
-    ["Next revision", "PCO-" + record.id + " Rev " + nextRevision(record.pcoRevision)]
+    ...(revising ? [["Next revision", "PCO-" + record.id + " Rev " + nextRevision(record.pcoRevision)]] : [])
   ]));
-  return heading("CO Log", reference(record), record.title, button("Back to CO Log", "nav", { value: "register" })) +
+  return heading("CO Log", (revising ? "Revise " : "") + reference(record), record.title, button("Back to CO Log", "nav", { value: "register" })) +
     '<div class="summary">' + statusBadge("Open") + "</div>" +
     '<div class="open-change">' + columns(card("Change details", "", pcoFields(path)) + pcoSchedule(path), references + pcoDocuments(path)) + '</div>' +
-    actions(button("Save changes", "save-record"), button("Save new revision", "revise"));
+    actions(revising ? primary("Save new revision", "revise") : button("Save changes", "save-record"));
 }
 
 function pcoReviewCard(record, path, internal = true) {
@@ -1123,7 +1127,9 @@ const revisionRates = () => Object.fromEntries(["localTax", "stateTax", "equipme
 
 function canRevise(record) {
   const client = TacoModel.client(state, record);
-  return Boolean(record.co && record.controlsApproval && ["Estimate", "Budget", "Record", "Submit"].includes(record.status) &&
+  const eligible = record.co ? record.controlsApproval && ["Estimate", "Budget", "Record", "Submit"].includes(record.status)
+    : record.status === "Open";
+  return Boolean(eligible &&
     !client.sentDate && !client.approvalDate && !record.customerDate && !record.customerEvidence &&
     ![...clientStatuses.slice(0, 3), clientStatuses[4]].includes(client.status));
 }
@@ -1148,35 +1154,37 @@ function controlsRequest(record) {
   return request + " Acknowledge this revision and confirm any applicable schedule updates.";
 }
 
-function revisionPanel(record) {
-  if (!record.co) return card("CO revisions", "", "<p>Revisions become available after the PM approves the initial estimate.</p>");
-  const previous = record.revisions || [];
+function renderRevisionHistory(record) {
+  const versions = [record, ...(record.revisions || []).slice().reverse()];
   const current = !record.controlsApproval ? "Awaiting PM approval" : record.status === "Estimate" ? "PM approved" :
     record.status === "Budget" ? "Awaiting Project Controls" : "Project Controls confirmed";
   const history = table(["Revision", "Estimate", "Budget adjustment", "PM approval", "Status"],
-    [record, ...previous.slice().reverse()].map((item, i) => [
+    versions.map((item, i) => [
       escapeHTML(reference(item)), dollars(estimateTotal(item)), budgetAdjustment(item) == null ? "—" : signedAmount(budgetAdjustment(item)),
       escapeHTML(item.controlsApproval?.date || "Pending"), i === 0 ? current : i === 1 && !record.controlsApproval ? "Last approved" : "Superseded"
     ]));
-  const archive = previous.slice().reverse().map(item =>
+  const archive = versions.map(item =>
     '<details class="card"><summary class="card-head">' + escapeHTML(reference(item)) + ' · Read-only</summary><div class="card-body">' +
     details([["Phase codes", phaseCodes(item) || "Not yet assigned"],
       ["Established budget", item.budgetConfirmed ? dollars(established(item)) : "Unconfirmed"],
       ["Project Controls acknowledgment", item.controlsDate || "Not recorded"]]) +
     estimateSummary(item, item.estimatedBudget) + estimateDetails(item) + '</div></details>').join("");
-  const start = canRevise(record) ? card("Create Rev " + nextRevision(record.coRevision), "The current estimate will be retained as a read-only version.",
+  return heading("CO Log", "Revision History", changeNumber(record) + " · " + record.title,
+    button("Back to CO Log", "nav", { value: "register" })) +
+    card("Revisions", "Read-only", history) + archive;
+}
+
+function renderRevision(record) {
+  const start = card("Create Rev " + nextRevision(record.coRevision), "The current estimate will be retained as a read-only version.",
     fields(field("", "Revision reason", { name: "revisionReason", type: "select", choices: revisionReasons, required: true, wide: true }),
       field("", "Description of changes", { name: "revisionDescription", type: "textarea", required: true, wide: true })) +
-    actions(primary("Create revision", "create-revision"))) :
-    card("Revision status", "", !record.controlsApproval ?
-      "<p>Update the estimate and schedule, then request PM approval on Review.</p>" + actions(button("Review estimate", "estimate-tab", {value: estimateTabs.indexOf("Review")})) :
-      "<p>Revision history is read-only after customer issuance.</p>");
-  return '<div class="open-change">' + columns(card("Revision history", "", history +
-    (record.revision ? '<hr class="divider">' + details(revisionFacts(record)) : "")) + archive, start) + '</div>';
+    actions(primary("Create revision", "create-revision")));
+  return heading("CO Log", "Revise " + reference(record), record.title, button("Back to CO Log", "nav", { value: "register" })) +
+    '<div class="open-change">' + columns(estimateSummary(record, record.estimatedBudget), start) + '</div>';
 }
 
 function createRevision(record) {
-  if (!canRevise(record) || !validInputs()) return;
+  if (view !== "revision" || !record.co || !canRevise(record) || !validInputs()) return;
   const reason = main.querySelector('[name="revisionReason"]')?.value;
   const description = clean(main.querySelector('[name="revisionDescription"]')?.value);
   if (!revisionReasons.includes(reason) || !description) return;
@@ -1301,8 +1309,7 @@ function renderEstimate(record, path) {
     record.controlsApproval ? card("Schedule", "Schedule locked after PM approval. Extensions in calendar days.", reviewRows(scheduleRows(record), scheduleColumns)) :
       card("Schedule", "Enter extensions in calendar days.", editTable(path + ".schedule.rows", scheduleColumns, { group: "schedule" })),
     estimateTab === 7 ? estimateDecision(record, true) : "",
-    estimateTab === 8 ? estimateDecision(record, false) : "",
-    estimateTab === 9 ? revisionPanel(record) : ""
+    estimateTab === 8 ? estimateDecision(record, false) : ""
   ];
   return tabs(estimateTabs, estimateTab, "estimate-tab") + pages[estimateTab];
 }
@@ -1537,7 +1544,6 @@ function renderCO(record, path) {
     stage === "Estimate" ? tabs(postHandoffTabs.slice(1), pricingView - 1, "estimate-history-tab") :
     tabs([history ? stage + " summary" : stage, ...postHandoffTabs.slice(1)], pricingView, "pricing-view");
   let body = pricing && sheet === "Overview" ? card("Overview", "Read-only", readOnlyOverview(record, true)) :
-    pricing && sheet === "Revision" ? revisionPanel(record) :
     pricing && ["Review", "Submit"].includes(sheet) ? estimateDecision(record, sheet === "Review") :
     pricing ? Object.keys(pricingSheets).filter(group => pricingSheets[group] === sheet)
     .map(group => pricingCard(group, path)).join("") : history ? card(stage + " summary", "", details([
@@ -1680,7 +1686,7 @@ function renderReference() {
     ["Lump Sum", "Price the defined scope. Obtain supplier quotes where applicable. Prepare the customer package and confirm the required written authorization before the PM releases the work."],
     ["Time and Materials", "Agree rates, terms, and any ceiling. Track daily labor, equipment, and material records. Verify tickets and reconcile costs before settling the final value."],
     ["Budget and record", "PM budget approval converts the PCO to CO Rev A and creates the Project Controls submittal task. Confirm the phase codes and budget, assemble the package and record PM approval before customer routing."],
-    ["Revisions", "Before customer issuance, choose Rev from the CO Log menu. Every revision needs fresh PM approval and Project Controls acknowledgment and schedule review. Adjust an established budget only by the difference."],
+    ["Revisions", "From the CO Log row menu, choose Rev to revise a PM-approved CO before customer issuance. Each revision requires PM approval and Project Controls acknowledgment and schedule review. Choose Revision History in the same menu to view current and past versions at any stage."],
     ["Customer changes", "Enter the same customer number on the Record tab or CO Log to link contractor COs. Use Customer details in the row menu to record shared approvals and amendments. Each CO keeps its own value and revision history."],
     ["Submit and monitor", "Route the customer package using the project’s approval limits. Retain written approval and payment responsibility. Track actual costs against allocated phase-code budgets."],
     ["Close", "Record completion and final cost. Log the schedule update, Viewpoint update, customer notification, and payment notice. Track customer acceptance and payment with the closeout records."]
@@ -1716,7 +1722,7 @@ function watchReviewEnd() {
 function render(focus = false) {
   document.querySelector(".project strong").textContent = state.setup.projectTitle;
   document.querySelector(".project small").textContent = projectLabel(" · ");
-  const active = ["deviation", "draft", "record", "client-edit"].includes(view) ? "register" :
+  const active = ["deviation", "draft", "record", "client-edit", "revision", "revision-history"].includes(view) ? "register" :
     ["pco-approval", "customer-notice"].includes(view) ? "work" : view === "rfi-edit" ? "rfi" : view;
   navigation.innerHTML = [["setup", "Setup"], ["rfi", "RFI Log"], ["register", "CO Log"], ["work", "My Work"], ["reference", "Process Reference"]].map(([key, label]) =>
     '<button type="button" class="nav-button" data-action="nav" data-value="' + key + '"' +
@@ -1726,6 +1732,8 @@ function render(focus = false) {
   const screens = {
     setup: renderSetup, rfi: renderRfiLog, "rfi-edit": renderRfiForm, register: renderRegister, deviation: renderDeviation, draft: renderDraft,
     record: () => record.status === "Open" ? renderOpen(record, path) : renderCO(record, path),
+    revision: () => record.co ? renderRevision(record) : renderOpen(record, path),
+    "revision-history": () => renderRevisionHistory(record),
     work: renderWork, reference: renderReference,
     "pco-approval": () => renderPCOApproval(record, path),
     "customer-notice": () => renderCustomerNotice(record, path),
@@ -2049,12 +2057,12 @@ function handleRecordAction(action) {
       return;
     case "create-revision": createRevision(record); return;
     case "revise": {
-      if (record.co || record.status !== "Open") return;
+      if (view !== "revision" || record.co || !canRevise(record)) return;
       if (!validInputs()) return;
       record.pcoRevision = nextRevision(record.pcoRevision);
       log(record, "Saved " + reference(record));
       persist("Saved " + reference(record) + ".");
-      render();
+      openRecord(record.id);
       return;
     }
     case "escalate":
@@ -2240,7 +2248,16 @@ document.addEventListener("click", event => {
       break;
     case "create-pco": createPCO(); break;
     case "open": openRecord(value); break;
-    case "open-revision": openRecord(value, "Revision"); break;
+    case "open-revision":
+    case "revision-history": {
+      if (view !== "register") break;
+      const record = state.records.find(item => item.id === Number(value));
+      if (!record || (action === "open-revision" ? !canRevise(record) : !record.co)) break;
+      selected = record.id;
+      view = action === "open-revision" ? "revision" : "revision-history";
+      render(true);
+      break;
+    }
     case "review-estimate": openRecord(value, "Review"); break;
     case "open-handoff": openRecord(value, "Submit"); break;
     case "review-notice":
