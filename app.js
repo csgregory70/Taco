@@ -1013,6 +1013,12 @@ function estimateBreakdown(record) {
 const estimateTotal = record => round((record.estimatedBudget ?? estimateBreakdown(record))
   .reduce((total, row) => total + row.requested, 0));
 
+function defaultCustomerValue(record) {
+  if (!clean(record.customerValue) && (record.estimatedBudget ?? estimateBreakdown(record)).length) {
+    record.customerValue = estimateTotal(record);
+  }
+}
+
 function reviewRows(rows, columns, group, rates) {
   if (!rows.length) return '<p class="small">No entries yet.</p>';
   return table(["Row", ...columns.map(c => c.label), ...(group ? ["Amount ($)"] : [])],
@@ -1833,6 +1839,7 @@ function openRecord(id, tab = "") {
   selected = Number(id);
   const record = rec();
   if (!record) return;
+  if (record.status === "Record") defaultCustomerValue(record);
   estimateTab = tab && record.status === "Estimate" ? estimateTabs.indexOf(tab) : 0;
   pricingView = tab && !["Open", "Estimate"].includes(record.status) ? postHandoffTabs.indexOf(tab) : 0;
   phaseView = null;
@@ -2150,6 +2157,7 @@ function handleRecordAction(action) {
       if (!record.budgetConfirmed) return warnField("budgetConfirmed", "Confirm Project Controls acknowledgment and the established budget.");
       if (record.revision && !record.scheduleConfirmed) return warnField("scheduleConfirmed", "Confirm the schedule review with Project Controls.");
       record.controlsDate = today();
+      defaultCustomerValue(record);
       if (record.revision) log(record, "Project Controls acknowledged the revision and confirmed the schedule. Budget " +
         dollars(established(record)) + ".", "Revision");
       finishTask(record, phaseCodeTask);
