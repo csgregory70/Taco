@@ -105,7 +105,7 @@ textarea { min-height: 78px; resize: vertical; }
 .pm-actions .button { width: 100%; justify-content: center; text-align: center; }
 .open-change .pm-actions { width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 10px; }
 #package-approvals .pm-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
-.request-review > .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.request-review > .field { width: min(100%, max(175px, calc((100% - 40px) / 3))); }
 .request-review > .table-wrap :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .request-review h2, .request-review summary { margin-bottom: 8px; }
 .request-review .files .text { white-space: normal; text-align: left; }
