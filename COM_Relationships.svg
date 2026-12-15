@@ -24,8 +24,8 @@
 <path d="M786 500H857" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M600 586V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <text x="615" y="638" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">One or more versions</text>
-<path d="M479 320V370H378V628H191V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
-<text x="213" y="619" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">Project files</text>
+<path d="M479 320V370H20V636H191V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<text x="57" y="626" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">Project files</text>
 <path d="M414 766H343" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M786 766H857" fill="none" stroke="#975717" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#view)" />
 <g><rect x="40" y="176" width="302" height="144" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
@@ -89,54 +89,53 @@
 <text x="876" y="790" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">with current customer details.</text>
 <text x="876" y="832" text-anchor="start" font-size="14" font-weight="700" fill="#975717">Uses logVersion and customerKey</text>
 </g>
-<path d="M600 850V1148" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" />
+<path d="M600 850V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <text x="40" y="898" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Revision details</text>
 <text x="1160" y="898" text-anchor="end" font-size="16" font-weight="700" fill="#37526a">Each table can have many rows per orderID + version.</text>
-<path d="M171 932H1029" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" />
-<path d="M171 932V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M600 922H171 M600 942H1029" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" />
+<path d="M171 922V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="40" y="969" width="262" height="130" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="58" y="1001" text-anchor="start" font-size="19" font-weight="700" fill="#10304a">EstimateLabor</text>
 <text x="58" y="1029" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Direct and indirect labor</text>
 <text x="58" y="1051" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">ST, OT, rates and per diem</text>
 <text x="58" y="1081" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per estimate line</text>
 </g>
-<path d="M457 932V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M457 922V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="326" y="969" width="262" height="130" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="344" y="1001" text-anchor="start" font-size="19" font-weight="700" fill="#10304a">EstimateEquipment</text>
 <text x="344" y="1029" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Owned and rented units</text>
 <text x="344" y="1051" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Rates and applicable tax</text>
 <text x="344" y="1081" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per estimate line</text>
 </g>
-<path d="M743 932V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M743 942V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="612" y="969" width="262" height="130" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="630" y="1001" text-anchor="start" font-size="19" font-weight="700" fill="#10304a">EstimateMaterials</text>
 <text x="630" y="1029" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Direct and indirect items</text>
 <text x="630" y="1051" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Quantity, rate and markup</text>
 <text x="630" y="1081" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per estimate line</text>
 </g>
-<path d="M1029 932V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M1029 942V967" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="898" y="969" width="262" height="130" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="916" y="1001" text-anchor="start" font-size="19" font-weight="700" fill="#10304a">EstimateSubcontracts</text>
 <text x="916" y="1029" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Fabricators and subs</text>
 <text x="916" y="1051" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Quotes and markup</text>
 <text x="916" y="1081" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per estimate line</text>
 </g>
-<path d="M205 1148H995" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" />
-<path d="M205 1148V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M600 1138H205 M600 1158H995" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" />
+<path d="M205 1138V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="40" y="1185" width="330" height="138" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="58" y="1217" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">ScheduleImpact</text>
 <text x="58" y="1245" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Activity and project extensions</text>
 <text x="58" y="1267" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">in calendar days.</text>
 <text x="58" y="1305" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per activity</text>
 </g>
-<path d="M600 1148V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="435" y="1185" width="330" height="138" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="453" y="1217" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Budget</text>
 <text x="453" y="1245" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Requested and established amounts,</text>
 <text x="453" y="1267" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">allocations and actual costs.</text>
 <text x="453" y="1305" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per budget line</text>
 </g>
-<path d="M995 1148V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M995 1158V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="830" y="1185" width="330" height="138" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="848" y="1217" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Approval</text>
 <text x="848" y="1245" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">PM decisions, confirmations and</text>
