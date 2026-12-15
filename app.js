@@ -1495,7 +1495,7 @@ function requestDetails(record, path, readOnly) {
     ["Client contract #", setup.contractNumber], ["Work order #", setup.workOrder], ["Client PO #", setup.purchaseOrder],
     ["PIC contract item", record.ci || "—"], ["Assigned phase codes", phaseCodes(record)], ["Submittal date", formatWorkDate(sent)]
   ], "budget-summary");
-  return card("Change order details", "", '<div class="request-review stack">' + header +
+  return card("Change Order Form", "", '<div class="request-review stack">' + header +
     fields(field(path + ".customerNumber", "Customer change number", { readonly: readOnly }),
       field("", "Change Order Value (USD)", { value: dollars(changeOrderValue(record)), readonly: true }),
       field("", "Total man-hours", { value: hours.toLocaleString("en-US", { minimumFractionDigits: 2 }), readonly: true })) +
