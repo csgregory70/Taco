@@ -1594,7 +1594,7 @@ function renderCO(record, path) {
     ["Phase codes", phaseCodes(record)], ["Priced estimate", dollars(estimateTotal(record))],
     ["Established budget", dollars(established(record))], ["Customer authorization date", record.customerDate]
   ], stage === "Budget" ? "budget-summary" : "")) : phaseRenderers[stage](record, path);
-  if (!history && !["Closed", "Estimate", "Budget"].includes(record.status)) {
+  if (!history && ["Submit", "Monitor", "Close"].includes(record.status)) {
     body += actions(button("Save changes", "save-record"));
   }
   return heading("CO Log", stageTitles[history ? stage : record.status], reference(record) + " · " + record.title) +
