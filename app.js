@@ -1314,9 +1314,11 @@ function estimateDecision(record, review) {
 }
 
 function renderEstimate(record, path) {
-  record.schedule ??= { rows: legacySchedule(record) };
+  const historical = record.status !== "Estimate";
+  if (!historical) record.schedule ??= { rows: legacySchedule(record) };
   const model = state.setup;
   const pages = [
+    historical ? card("Overview", "Read-only", readOnlyOverview(record, true)) :
     '<div class="open-change">' + columns(card("Change order record", "", fields(
       field("", "Customer", { value: model.customer, readonly: true }), field("", "Customer contract number", { value: model.contractNumber, readonly: true }),
       field("", "Customer work order", { value: model.workOrder, readonly: true }), field("", "Customer purchase order", { value: model.purchaseOrder, readonly: true }),
@@ -1324,12 +1326,12 @@ function renderEstimate(record, path) {
       field(path + ".estimateScope", "Description of work", { value: record.estimateScope ?? record.scope, type: "textarea", wide: true, required: true, readonly: Boolean(record.controlsApproval) })
     )), card("Approval and CO log", "", details([["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status]]) +
       '<div style="margin-top:16px">' + field("", "Primoris CO Number", { value: reference(record), readonly: true }) + '</div>')) + '</div>',
-    (record.basis === "T&M" ? banner("Timekeeping import requires a connection. Enter verified PCO-tagged hours here.") : "") + pricingCard("direct", path),
+    (!historical && record.basis === "T&M" ? banner("Timekeeping import requires a connection. Enter verified PCO-tagged hours here.") : "") + pricingCard("direct", path),
     pricingCard("indirect", path),
     pricingCard("owned", path) + pricingCard("motor", path) + pricingCard("other", path),
     pricingCard("materials", path),
     pricingCard("vendors", path),
-    record.controlsApproval ? card("Schedule", "Schedule locked after PM approval. Extensions in calendar days.", reviewRows(scheduleRows(record), scheduleColumns)) :
+    historical || record.controlsApproval ? card("Schedule", "Schedule locked after PM approval. Extensions in calendar days.", reviewRows(scheduleRows(record), scheduleColumns)) :
       card("Schedule", "Enter extensions in calendar days.", editTable(path + ".schedule.rows", scheduleColumns, { group: "schedule" })),
     estimateTab === 7 ? estimateDecision(record, true) : "",
     estimateTab === 8 ? estimateDecision(record, false) : ""
@@ -1338,8 +1340,7 @@ function renderEstimate(record, path) {
 }
 
 let phaseView = null;
-let pricingView = 0;
-const postHandoffTabs = ["", ...estimateTabs.filter(tab => tab !== "Schedule")];
+const currentEstimateSheet = record => record.status === "Estimate" || phaseView === 0 ? estimateTabs[estimateTab] : "";
 const stageTitles = {
   Estimate: "Change Order Estimate", Budget: "Establish the Change Order Budget",
   Record: "Record the Change Order", Submit: "Submit for Customer Approval",
@@ -1397,15 +1398,14 @@ function budgetStage(record, path) {
       escapeHTML(row.scope), dollars(delta == null ? row.requested : row.priorBudget),
       ...(record.revision ? [control(path + ".budget." + index + ".established", "Established budget " + (index + 1),
         { ...currency, required: true, readonly: unchanged })] : [])
-    ])) + '<p class="small">Requested total ' + dollars(estimateTotal(record)) + "</p>" +
+    ])) +
     (record.revision ? '<hr class="divider">' + details([["Schedule", scheduleSummary(record)]]) : send));
-  if (!record.revision) return budget;
-  const confirmation = "Project Controls acknowledged Rev " + record.coRevision +
-    (unchanged ? " with no budget adjustment" : " and confirmed the revised budget");
-  return '<div class="open-change">' + columns(budget, card("Project Controls confirmation", "",
-    check(path + ".budgetConfirmed", confirmation) +
+  const confirmation = record.revision ? card("Project Controls confirmation", "",
+    check(path + ".budgetConfirmed", "Project Controls acknowledged Rev " + record.coRevision +
+      (unchanged ? " with no budget adjustment" : " and confirmed the revised budget")) +
     check(path + ".scheduleConfirmed", "Project Controls confirmed applicable schedule updates or no update was needed") +
-    send)) + '</div>';
+    send) : "";
+  return '<div class="open-change">' + columns(budget + confirmation, estimateSummary(record, record.estimatedBudget)) + '</div>';
 }
 
 function recordStage(record, path) {
@@ -1507,7 +1507,7 @@ let historyFilterKey = "";
 let historyFilters = {};
 const pricingSheets = { direct: "Direct Labor", indirect: "Indirect labor", owned: "Equipment", motor: "Equipment", other: "Equipment", materials: "Materials", vendors: "Subcontractors" };
 function activityHistory(record, resultsOnly = false) {
-  const sheet = record.status === "Estimate" ? estimateTabs[estimateTab] : postHandoffTabs[pricingView];
+  const sheet = currentEstimateSheet(record);
   const key = record.id + ":" + sheet;
   const overview = sheet === "Overview";
   if (historyFilterKey !== key) {
@@ -1583,31 +1583,24 @@ function logPricingChange(path, action, index, before) {
 }
 
 function renderCO(record, path) {
-  const sheet = record.status === "Estimate" ? estimateTabs[estimateTab] : postHandoffTabs[pricingView];
+  const sheet = currentEstimateSheet(record);
   const historyTitle = sheet === "Overview" ? "Estimate History" : sheet ? sheet + " History" : "Activity history";
   const furthest = record.status === "Closed" ? 5 : stages.indexOf(record.status);
   const index = phaseView ?? furthest;
   const stage = stages[index];
   const history = index < furthest;
-  const pricing = record.status !== "Estimate" && pricingView;
-  const pricingNav = record.status === "Estimate" ? "" :
-    stage === "Estimate" ? tabs(postHandoffTabs.slice(1), pricingView - 1, "estimate-history-tab") :
-    tabs([history ? stage + " summary" : stage, ...postHandoffTabs.slice(1)], pricingView, "pricing-view");
-  let body = pricing && sheet === "Overview" ? card("Overview", "Read-only", readOnlyOverview(record, true)) :
-    pricing && ["Review", "Submit"].includes(sheet) ? estimateDecision(record, sheet === "Review") :
-    pricing ? Object.keys(pricingSheets).filter(group => pricingSheets[group] === sheet)
-    .map(group => pricingCard(group, path)).join("") : history ? card(stage + " summary", "", details([
+  let body = history && stage !== "Estimate" ? card(stage + " summary", "", details([
     ["PCO predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision], ["Current status", record.status],
     ["Phase codes", phaseCodes(record)], ["Priced estimate", dollars(estimateTotal(record))],
     ["Established budget", dollars(established(record))], ["Customer authorization date", record.customerDate]
-  ], stage === "Budget" ? "budget-summary" : "")) : phaseRenderers[record.status](record, path);
-  if (!pricing && !history && !["Closed", "Estimate", "Budget"].includes(record.status)) {
+  ], stage === "Budget" ? "budget-summary" : "")) : phaseRenderers[stage](record, path);
+  if (!history && !["Closed", "Estimate", "Budget"].includes(record.status)) {
     body += actions(button("Save changes", "save-record"));
   }
   return heading("CO Log", stageTitles[history ? stage : record.status], reference(record) + " · " + record.title) +
     '<div class="summary">' + badge(record.basis, "neutral") + "</div>" +
-    tabs(stages, index, "phase-tab", furthest) + pricingNav + body +
-    (stage === "Estimate" || stage === "Budget" || pricing ? "" :
+    tabs(stages, index, "phase-tab", furthest) + body +
+    (stage === "Estimate" || stage === "Budget" ? "" :
       '<details><summary>' +
       'Approved PCO-' + escapeHTML(record.id) + ' Rev ' + escapeHTML(record.pcoRevision) + ' (read-only)</summary>' +
       '<div>' +
@@ -1847,7 +1840,6 @@ function assignCONumber(record) {
 }
 
 function transition(record, status, message, sheet) {
-  pricingView = 0;
   record.status = status;
   phaseView = null;
   log(record, message, sheet);
@@ -1884,9 +1876,8 @@ function openRecord(id, tab = "") {
   const record = rec();
   if (!record) return;
   if (record.status === "Record") defaultCustomerValue(record);
-  estimateTab = tab && record.status === "Estimate" ? estimateTabs.indexOf(tab) : 0;
-  pricingView = tab && !["Open", "Estimate"].includes(record.status) ? postHandoffTabs.indexOf(tab) : 0;
-  phaseView = null;
+  estimateTab = Math.max(0, estimateTabs.indexOf(tab));
+  phaseView = tab && record.status !== "Estimate" ? 0 : null;
   view = "record";
   render(true);
 }
@@ -2274,9 +2265,11 @@ document.addEventListener("click", event => {
       estimateTab = Number(value);
       render();
       break;
-    case "phase-tab": phaseView = Number(value); pricingView = phaseView === 0 && rec().status !== "Estimate" ? 1 : 0; render(); break;
-    case "estimate-history-tab": pricingView = Number(value) + 1; render(); break;
-    case "pricing-view": pricingView = Number(value); render(); break;
+    case "phase-tab":
+      phaseView = Number(value);
+      if (phaseView === 0 && rec().status !== "Estimate") estimateTab = 0;
+      render();
+      break;
     case "save-setup": {
       if (!validInputs()) break;
       persist(workspace.sql ? "Project setup saved to SQLite." : "Project setup saved in this browser.");
