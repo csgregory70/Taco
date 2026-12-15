@@ -1583,7 +1583,6 @@ function restoreCreationTimes() {
     [budgetApprovalTask]: ["PM approval to estimate recorded.", "Created from Rev "],
     [controlsHandoffTask]: ["PM approved submission to Project Controls"],
     [phaseCodeTask]: ["Phase-code request prepared.", "Phase code and budget requested", "Revision sent to Project Controls."],
-    schedule: ["Phase-code request prepared.", "Phase code and budget requested"],
     estimate: ["Project Controls confirmed the phase codes and budget."],
     customer: ["Customer approval workflow recorded in My Work."],
     close: ["Change order closed."]
@@ -1630,13 +1629,13 @@ function workRows() {
     [budgetApprovalTask]: [pcoApprovalTask],
     [controlsHandoffTask]: [budgetApprovalTask],
     [phaseCodeTask]: [controlsHandoffTask, budgetApprovalTask, pcoApprovalTask],
-    schedule: [controlsHandoffTask, budgetApprovalTask, pcoApprovalTask],
     estimate: [phaseCodeTask],
     customer: ["estimate"],
     allocation: ["customer"],
     ...Object.fromEntries(closeActions.map((_, index) => ["close-" + index, ["customer"]]))
   };
-  const tasks = state.tasks.filter(task => workflowTaskKey(task) !== "activity");
+  // Keep legacy schedule tasks in stored history, including those from prior revisions.
+  const tasks = state.tasks.filter(task => !["activity", "schedule"].includes(workflowTaskKey(task).split("-rev-")[0]));
   const tasksById = new Map(tasks.map(task => [task.id, task]));
   const recordsById = new Map(state.records.map(record => [record.id, record]));
   function previousTask(task) {
@@ -1997,7 +1996,6 @@ function requestBudget(record, draftOnly = false) {
   const work = delta == null ? "Open phase code and establish budget · " + dollars(requested) :
     delta === 0 ? "Acknowledge revision and confirm schedule" : "Adjust budget by " + signedAmount(delta) + " and confirm schedule";
   task(record, phaseCodeTask, work, "Project Controls");
-  if (record.activity && !record.revision) task(record, "schedule", "Update and monitor activity " + record.activity, "Project Controls");
   transition(record, "Budget", record.revision ? "Revision sent to Project Controls. " + controlsRequest(record) :
     "Phase code and budget requested from Project Controls.", estimateTabs[estimateTab]);
 }
