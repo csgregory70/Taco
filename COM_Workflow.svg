@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2110" viewBox="0 0 1200 2110" role="img" aria-labelledby="title desc"><title id="title">COM_Workflow | Change Order Management</title><desc id="desc">The PM authorizes estimating, approves the estimate and later reviews the customer package. Project Controls assigns phase codes. Orders above $150,000 require another approver and orders above $1.5 million also require a Commercials VP signature. Revisions return to estimating until customer routing. Written authorization and PM release precede monitoring and closeout.</desc><defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2110" viewBox="0 0 1200 2110" role="img" aria-labelledby="title desc"><title id="title">COM_Workflow | Change Order Management</title><desc id="desc">The PM authorizes estimating, approves the estimate and later reviews the customer package. Project Controls assigns phase codes. Orders above $150,000 require another approver and orders above $1.5 million also require a Commercials VP signature. A rejected CO may be held for renegotiation or permanently closed. Written authorization and PM release precede monitoring and closeout.</desc><defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#116b75" d="M0 0 L10 5 L0 10Z"/></marker>
 <marker id="rev" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#975717" d="M0 0 L10 5 L0 10Z"/></marker>
 </defs><rect width="1200" height="2110" fill="#fff"/><g font-family="Arial, sans-serif">
@@ -89,7 +89,7 @@
 <rect x="102" y="1740" width="596" height="94" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
 <text x="400" y="1770" text-anchor="middle" font-size="21" font-weight="700" fill="#116b75">Submit · Route the package to the customer</text>
 <text x="400" y="1796" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">After sending, select Record customer routing. The app sets</text>
-<text x="400" y="1818" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">the submittal date to today and closes the revision window.</text>
+<text x="400" y="1818" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">the submittal date. Revisions pause pending a response.</text>
 <path d="M400 1834V1869" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <rect x="102" y="1869" width="596" height="94" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="400" y="1899" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">Confirm customer authorization and PM release</text>
@@ -114,10 +114,10 @@
 <path d="M812 411 H701" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#rev)"/>
 <rect x="812" y="534" width="350" height="142" rx="12" fill="#fff5e3" stroke="#d6a464" stroke-width="1.5"/>
 <text x="987" y="565" text-anchor="middle" font-size="18" font-weight="700" fill="#975717">Revision needed?</text>
-<text x="987" y="591" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Available from PM estimate approval</text>
-<text x="987" y="613" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">until customer issuance, including</text>
-<text x="987" y="635" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">during the Project Controls handoff</text>
-<text x="987" y="657" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">and internal package review.</text>
+<text x="987" y="591" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Revise after PM estimate approval</text>
+<text x="987" y="613" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">until submission or while held for</text>
+<text x="987" y="635" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">renegotiation. Customer approval</text>
+<text x="987" y="657" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">permanently locks revisions.</text>
 <path d="M987 534 V482" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#rev)"/>
 <path d="M698 545 H789 V1658 H698" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5"/>
 <path d="M698 678 H789" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5"/>
@@ -161,8 +161,9 @@
 <text x="832" y="1798" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Every linked CO needs its internal</text>
 <text x="832" y="1820" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">approvals before the PCM routes the</text>
 <text x="832" y="1842" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">package. All share the submittal date.</text>
-<text x="832" y="1883" text-anchor="start" font-size="17" font-weight="700" fill="#116b75">CO Log → … → Customer details</text>
-<text x="832" y="1908" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Enter customer approval and amendment</text>
-<text x="832" y="1930" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">details once for all linked COs.</text>
+<text x="832" y="1883" text-anchor="start" font-size="17" font-weight="700" fill="#116b75">Customer rejection</text>
+<text x="832" y="1908" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">NOT SUBMITTED allows renegotiation</text>
+<text x="832" y="1930" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">and resubmission. REJ / VOID closes</text>
+<text x="832" y="1952" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">the CO permanently.</text>
 <path d="M698 1787H810" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
 </g></svg>

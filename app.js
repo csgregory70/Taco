@@ -91,7 +91,14 @@ function write(path, value) {
   if (lockedPCOField(path)) return;
   const keys = path.split(".");
   if (keys[0] === "records" && keys[2] === "customerNumber") {
-    return TacoModel.linkCustomer(state, state.records[keys[1]], value);
+    const record = state.records[keys[1]];
+    if (customerLinkLocked(record)) throw new Error("This customer link is locked.");
+    const target = state.customerOrders?.[TacoModel.customerKey(value)];
+    if (target?.status === rejected || (target && state.records.some(item =>
+      TacoModel.shared(state, item) === target && item.renegotiating))) {
+      throw new Error("This customer CO is closed or under renegotiation.");
+    }
+    return TacoModel.linkCustomer(state, record, value);
   }
   const shared = sharedClient(path);
   if (shared) {
@@ -415,9 +422,11 @@ function renderSetup() {
     '<div class="summary">' + badge("Project open", "green") + '</div>' + tabs(setupTabs, setupTab, "setup-tab") + contents;
 }
 
+const notSubmitted = "NOT SUBMITTED";
+const rejected = "REJ / VOID";
 const clientStatuses = [
   "Approved / Entered in Viewpoint", "Approved / Not Entered in Viewpoint",
-  "Submitted / Awaiting Approval", "Not Submitted", "Rejected or Voided"
+  "Submitted / Awaiting Approval", notSubmitted, rejected
 ];
 const clientCurrency = currencyDisplay;
 const clientColumns = [
@@ -496,6 +505,7 @@ function clientEntry(record) {
 }
 
 function adjustedRevenue(entry) {
+  if (entry.status === rejected) return 0;
   const pending = entry.status === clientStatuses[2] || entry.status === clientStatuses[3];
   return num(entry.value) * (pending ? num(entry.success) / 100 : 1);
 }
@@ -647,7 +657,7 @@ function registerRows(all = false) {
   const matches = state.records.map((current, index) => {
     const record = logVersion(current);
     const entry = clientEntry(record);
-    if (!all && ["Budget", "Record"].includes(record.status) && entry.status === "Not Submitted") {
+    if (!all && !current.renegotiating && ["Budget", "Record"].includes(record.status) && entry.status === notSubmitted) {
       entry.status = controlsStatus;
     }
     return { record, current, entry, line: index + 1 };
@@ -691,7 +701,8 @@ function registerRows(all = false) {
         ...logEstimateValues(record).map(({ value, hours }) => hours ? value : clientCurrency(value)));
     }
     const contents = [lineCell, escapeHTML(phaseCodes(record)), change, ...values.map(escapeHTML)];
-    if (!all) contents[3] = control("records." + (line - 1) + ".customerNumber", "Customer change number for " + changeNumber(record));
+    if (!all) contents[3] = control("records." + (line - 1) + ".customerNumber", "Customer change number for " + changeNumber(record),
+      { readonly: customerLinkLocked(current) });
     const cells = visibleColumns.map(column => {
       const style = column === 6 || column === 7 ? ' class="register-description"' : column >= 8 ? ' class="register-value"' : "";
       return "<td" + style + ">" + contents[column] + "</td>";
@@ -793,6 +804,8 @@ function renderClientDetails() {
   const path = "records." + state.records.indexOf(record);
   const client = path + ".clientLog.";
   const entry = clientEntry(record);
+  const approved = customerApproved(record);
+  const statuses = approved ? clientStatuses.slice(0, 2) : record.renegotiating ? [notSubmitted, rejected] : clientStatuses;
   const number = record.customerNumber;
   const count = number && state.records.filter(item =>
     TacoModel.customerKey(item.customerNumber) === TacoModel.customerKey(number)).length;
@@ -801,12 +814,14 @@ function renderClientDetails() {
   return heading("CO Log", "Customer details", reference(record) + " · " + record.title,
     button("Back to CO Log", "nav", { value: "register" })) +
     columns(card("Customer approvals and amendment", hint, fields(
-      field(client + "status", "Client status", { type: "select", choices: clientStatuses, emptyLabel: "Automatic" }),
-      field(client + "sentDate", "Initial submittal date", { type: "date" }),
+      field("", "Client status", { type: "select", name: "clientStatus", choices: statuses,
+        value: read(client + "status"), disabled: record.voided, emptyLabel: "Automatic" }),
+      field(client + "sentDate", "Initial submittal date", { type: "date", readonly: Boolean(entry.sentDate) }),
       field(client + "sentTo", "Initial submittal recipients", { wide: true }),
       field(client + "preliminaryType", "Preliminary approval type", { type: "select", choices: ["Verbal", "Written"], value: entry.preliminaryType }),
       field(client + "preliminaryDate", "Preliminary approval date", { type: "date", value: entry.preliminaryDate }),
-      field(client + "approvalDate", "Final approval date", { type: "date", value: entry.approvalDate }),
+      field(client + "approvalDate", "Final approval date", { type: "date", value: entry.approvalDate,
+        readonly: Boolean(record.renegotiating || record.voided || entry.approvalDate) }),
       field(client + "approvedBy", "Approved by"),
       field(client + "amendmentSentDate", "Amendment submittal date", { type: "date" }),
       field(client + "amendmentSentTo", "Amendment submittal recipients"),
@@ -1165,9 +1180,9 @@ function canRevise(record) {
   const client = TacoModel.client(state, record);
   const eligible = record.co ? record.controlsApproval && ["Estimate", "Budget", "Record", "Submit"].includes(record.status)
     : record.status === "Open";
-  return Boolean(eligible &&
-    !client.sentDate && !client.approvalDate && !record.customerDate && !record.customerEvidence &&
-    ![...clientStatuses.slice(0, 3), clientStatuses[4]].includes(client.status));
+  return Boolean(eligible && !record.voided && !customerApproved(record) &&
+    (!client.sentDate || record.renegotiating) && !record.customerDate && !record.customerEvidence &&
+    (!client.status || client.status === notSubmitted));
 }
 
 function revisionFacts(record) {
@@ -1192,7 +1207,7 @@ function controlsRequest(record) {
 
 function renderRevisionHistory(record) {
   const versions = [record, ...(record.revisions || []).slice().reverse()];
-  const current = !record.controlsApproval ? "Awaiting PM approval" : record.status === "Estimate" ? "PM approved" :
+  const current = record.voided ? rejected : !record.controlsApproval ? "Awaiting PM approval" : record.status === "Estimate" ? "PM approved" :
     record.status === "Budget" ? "Awaiting Project Controls" : "Project Controls confirmed";
   const history = table(["Revision", "Estimate", "Budget adjustment", "PM approval", "Status"],
     versions.map((item, i) => [
@@ -1485,7 +1500,7 @@ function requestCostSummary(record, costs) {
 
 function requestDetails(record, path, readOnly) {
   const setup = state.setup;
-  const sent = TacoModel.client(state, record).sentDate;
+  const sent = record.resubmittedDate || TacoModel.client(state, record).sentDate;
   const costs = estimateComponents(record);
   const hours = round(num(costs.directHours) + num(costs.indirectHours));
   const header = details([
@@ -1494,7 +1509,7 @@ function requestDetails(record, path, readOnly) {
     ["Primoris Contract Item", record.ci || "—"], ["Assigned phase codes", phaseCodes(record)], ["Submittal date", formatWorkDate(sent)]
   ], "budget-summary");
   return card("Change Order Form", "", '<div class="request-review stack">' + header +
-    field(path + ".customerNumber", "Customer change number", { readonly: readOnly }) +
+    field(path + ".customerNumber", "Customer change number", { readonly: readOnly || customerLinkLocked(record) }) +
     details([["Description of work", record.estimateScope ?? record.scope]]) +
     field("", "Total man-hours", { value: hours.toLocaleString("en-US", { minimumFractionDigits: 2 }), readonly: true }) +
     requestCostSummary(record, costs) +
@@ -1522,10 +1537,93 @@ function needsAdditionalApproval(record) {
   return Math.abs(num(record.customerValue)) > pmLimit || record.doaApprovalRequired || record.approvalRoute?.includes("DOA Level");
 }
 
-function pendingCustomerApproval(record) {
+function linkedChanges(record) {
   const shared = TacoModel.shared(state, record);
-  const linked = shared ? state.records.filter(item => TacoModel.shared(state, item) === shared) : [record];
+  return shared ? state.records.filter(item => TacoModel.shared(state, item) === shared) : [record];
+}
+
+function customerApproved(record) {
+  const client = TacoModel.client(state, record);
+  return Boolean(client.approvalDate || clientStatuses.slice(0, 2).includes(client.status) ||
+    (record.customerDate && record.customerEvidence === "Signed change order"));
+}
+
+function customerLinkLocked(record) {
+  return Boolean(record.voided || record.renegotiating ||
+    (record.customerNumber && (customerApproved(record) || TacoModel.client(state, record).sentDate)));
+}
+
+function customerDisposition(record, status) {
+  const linked = linkedChanges(record);
+  const final = status === rejected;
+  if (linked.some(item => !item.co || item.voided || customerApproved(item) ||
+      ["Monitor", "Close", "Closed"].includes(item.status))) {
+    notify("Only open, unapproved COs can be held or voided. Check all linked COs.", true);
+    return false;
+  }
+  if (!final && linked.some(item => item.status !== "Submit")) {
+    notify("All linked COs must be at Submit to record a customer rejection.", true);
+    return false;
+  }
+  const numbers = linked.map(reference).join(", ");
+  if (final && !confirm("Permanently close " + numbers + " as REJ / VOID? This cannot be undone.")) return false;
+  if (!final && linked.length > 1 && !confirm("Hold " + numbers + " for renegotiation?")) return false;
+  const client = TacoModel.shared(state, record) || (record.clientLog ??= {});
+  client.status = status;
   for (const item of linked) {
+    if (final) {
+      closeRejected(item);
+      continue;
+    }
+    item.renegotiating = true;
+    item.paymentCommitment = item.pmRelease = false;
+    delete item.customerDate;
+    delete item.customerEvidence;
+    log(item, "Customer rejected the package. Held for renegotiation (NOT SUBMITTED).", "Submit");
+    queueCustomerTask(item, "Renegotiate and resubmit to the Customer");
+  }
+  return true;
+}
+
+function closeRejected(record) {
+  record.status = "Closed";
+  record.voided = true;
+  record.closedDate = today();
+  delete record.renegotiating;
+  for (const item of state.tasks) {
+    if (item.record === record.id && !item.done) Object.assign(item, { done: true, notRequired: true });
+  }
+  task(record, "reconcile", "Reconcile budget and schedule for REJ / VOID", "Project Controls");
+  log(record, "REJ / VOID. Closed permanently. Project Controls reconciliation requested.", "Submit");
+}
+
+function saveClientStatus(record, status) {
+  const client = TacoModel.shared(state, record) || (record.clientLog ??= {});
+  if ((client.status || "") === status && (status !== rejected || record.voided)) return true;
+  if (record.voided) return false;
+  if (customerApproved(record) && !clientStatuses.slice(0, 2).includes(status) && !(client.approvalDate && !status)) {
+    notify("A customer-approved CO cannot be reopened.", true);
+    return false;
+  }
+  if (status === rejected || (status === notSubmitted && (client.sentDate || client.status === clientStatuses[2]))) {
+    return customerDisposition(record, status);
+  }
+  if (record.renegotiating) {
+    notify("Record resubmission on the Submit tab first.", true);
+    return false;
+  }
+  const pending = status && status !== notSubmitted && pendingCustomerApproval(record);
+  if (pending) {
+    notify(pending, true);
+    return false;
+  }
+  client.status = status;
+  return true;
+}
+
+function pendingCustomerApproval(record) {
+  for (const item of linkedChanges(record)) {
+    if (item.voided || TacoModel.client(state, item).status === rejected) return "This customer CO is closed.";
     if (!item.co || !["Estimate", "Budget", "Record", "Submit"].includes(item.status)) continue;
     if (!item.pmApproved) return reference(item) + " requires PM approval of the customer package.";
     if (needsAdditionalApproval(item) && (!item.internalDate || !item.internalEvidence)) {
@@ -1543,7 +1641,10 @@ function submitStage(record, path) {
   const needsInternal = needsAdditionalApproval(record);
   const needsCommercials = Boolean(record.commercialsReviewRequired);
   const pending = pendingCustomerApproval(record);
-  const sent = TacoModel.client(state, record).sentDate;
+  const sent = !record.renegotiating && (record.resubmittedDate || TacoModel.client(state, record).sentDate);
+  const response = record.renegotiating
+    ? banner("NOT SUBMITTED · Held for renegotiation. If scope, cost or schedule changed, use CO Log → … → Rev. Otherwise, resend the approved package and record resubmission.")
+    : "";
   const disabled = Boolean(pending) || !sent;
   const recorded = needsInternal && record.internalDate && record.internalEvidence;
   return columns(card("Approval route and evidence", "", details([["Approval route", route], ["PM approval", record.pmApproved],
@@ -1560,12 +1661,14 @@ function submitStage(record, path) {
     ) + '<hr class="divider">' + upload(path + ".approvalFiles", "Attach signatures, directive, or eligible email") +
     (needsCommercials ? '<hr class="divider">' + upload(path + ".commercialsSignature", "Attach the Commercials VP's signed review", true) : "") +
     '<p class="hint">Use email for eligible high-level Primoris DOA approvals. Verbal approval does not authorize work.</p>'),
-  card("Release changed work", "", '<p class="hint" id="pending-approval" role="status">' + escapeHTML(pending) + '</p>' +
-    (sent ? details([["Submittal date", formatWorkDate(sent)]]) :
-      primary("Record customer routing", "record-routing", { disabled: Boolean(pending) }) +
-      '<p class="hint">Use this after sending the package to the customer. It records today’s submittal date and closes the revision window.</p>') +
-    check(path + ".paymentCommitment", "Written customer payment commitment is on record") +
-    check(path + ".pmRelease", "PM authorized release of the work") + actions(primary("Advance to monitor", "monitor-co"))));
+  card("Customer response and work release", "", response + '<p class="hint" id="pending-approval" role="status">' + escapeHTML(pending) + '</p>' +
+    (sent ? details([[record.resubmittedDate ? "Resubmittal date" : "Submittal date", formatWorkDate(sent)]]) :
+      primary(record.renegotiating ? "Record resubmission" : "Record customer routing", "record-routing", { disabled: Boolean(pending) }) +
+      '<p class="hint">Record routing after sending the package to the customer.</p>') +
+    (sent ? check(path + ".paymentCommitment", "Written customer payment commitment is on record") +
+      check(path + ".pmRelease", "PM authorized release of the work") + actions(primary("Advance to monitor", "monitor-co")) : "") +
+    ((sent || record.renegotiating) && !customerApproved(record) ? '<hr class="divider"><h2>Customer rejection</h2>' +
+      actions(sent ? button("Hold for renegotiation", "hold-customer") : "", button(rejected, "void-customer")) : "")));
 }
 
 function monitorStage(record, path) {
@@ -1590,6 +1693,9 @@ const closeActions = [
 ];
 
 function closeStage(record, path) {
+  if (record.voided) return card(rejected, "Permanently closed. Revisions and resubmission are unavailable.",
+    details([["Closed on", record.closedDate], ["Phase codes", phaseCodes(record)],
+      ["Project Controls reconciliation", state.tasks.find(item => item.id === record.id + "-reconcile")?.done ? "Complete" : "Pending"]]));
   const closed = record.status === "Closed";
   return columns(card("Completion record", "", closed ? details([
     ["Work completion date", record.completed], ["Final cost", dollars(record.finalCost)], ["Closed on", record.closedDate]
@@ -1813,6 +1919,8 @@ function workRows() {
           ? button("Record response", "open", { className: "compact", value: task.record })
         : task.id === task.record + "-" + phaseCodeTask
           ? button("Enter Phase Code", "open", { className: "compact", value: task.record })
+        : workflowTaskKey(task) === "customer"
+          ? button("Open Submit", "open", { className: "compact", value: task.record })
           : button("Mark complete", "complete-task", { className: "compact", value: task.id })
     ]));
 }
@@ -1832,7 +1940,8 @@ function renderReference() {
     ["Lump Sum", "Price the defined scope. Obtain supplier quotes where applicable. Prepare the customer package and confirm the required written authorization before the PM releases the work."],
     ["Time and Materials", "Agree rates, terms, and any ceiling. Track daily labor, equipment, and material records. Verify tickets and reconcile costs before settling the final value."],
     ["Budget and record", "PM budget approval converts the PCO to CO Rev A and creates the Project Controls submittal task. Confirm the phase codes and budget, assemble the package and record PM approval before customer routing."],
-    ["Revisions", "From the CO Log row menu, choose Rev to revise a PM-approved CO before customer issuance. Each revision requires PM approval and Project Controls acknowledgment and schedule review. Choose Revision History in the same menu to view current and past versions at any stage."],
+    ["Revisions", "Use CO Log → … → Rev before submission or during renegotiation. Changes to scope, cost or schedule require a new revision, PM approval and Project Controls review. Customer approval locks revisions permanently."],
+    ["Customer rejection", "Hold for renegotiation sets NOT SUBMITTED. Resubmit unchanged with the same revision and approvals. REJ / VOID permanently closes the CO and assigns budget and schedule reconciliation to Project Controls."],
     ["Customer changes", "Enter the same customer number on the Record tab or CO Log to link contractor COs. Use Customer details in the row menu to record shared approvals and amendments. Each CO keeps its own value and revision history."],
     ["Submit and monitor", "Route the customer package using the project’s approval limits. Retain written approval and payment responsibility. Track actual costs against allocated phase-code budgets."],
     ["Close", "Record completion and final cost. Log the schedule update, Viewpoint update, customer notification, and payment notice. Track customer acceptance and payment with the closeout records."]
@@ -1944,6 +2053,12 @@ function queueDOAApproval(record) {
 function finishTask(record, key) {
   const entry = state.tasks.find(item => item.id === record.id + "-" + key);
   if (entry) entry.done = true;
+}
+
+function queueCustomerTask(record, label) {
+  const existing = state.tasks.find(item => item.id === record.id + "-customer");
+  if (existing) Object.assign(existing, { label, done: false, owner: "PCM" });
+  else task(record, "customer", label, "PCM");
 }
 
 function log(record, text, sheet) {
@@ -2239,23 +2354,32 @@ function recordPackageResponse(record, form) {
   record.approvalRoute = approvalSteps(approver, needsCommercials);
   record.doaApprovalRequired = Boolean(approver);
   record.commercialsReviewRequired = needsCommercials;
-  task(record, "customer", needsCommercials ? "Obtain Commercials VP signature and route the package to the Customer" : "Route the package to the Customer", "PCM");
+  queueCustomerTask(record, needsCommercials ? "Obtain Commercials VP signature and route the package to the Customer" : "Route the package to the Customer");
   transition(record, "Submit", "Customer approval workflow recorded in My Work.");
 }
 
 function recordCustomerRouting(record) {
-  if (record.status !== "Submit" || TacoModel.client(state, record).sentDate) return;
+  if (record.status !== "Submit" || (TacoModel.client(state, record).sentDate && !record.renegotiating)) return;
   const pending = pendingCustomerApproval(record);
   if (pending) return notify(pending, true);
   const client = TacoModel.shared(state, record) || (record.clientLog ??= {});
-  client.sentDate = today();
-  if (client.status === clientStatuses[3]) delete client.status;
-  log(record, "Routed to the customer on " + client.sentDate + ".", "Submit");
+  const date = today();
+  client.sentDate ||= date;
+  if (client.status === notSubmitted) delete client.status;
+  for (const item of linkedChanges(record)) {
+    if (item.status !== "Submit") continue;
+    const resubmitting = item.renegotiating;
+    if (resubmitting) item.resubmittedDate = date;
+    delete item.renegotiating;
+    queueCustomerTask(item, "Record customer authorization and PM release");
+    log(item, (resubmitting ? "Resubmitted" : "Routed") + " to the customer on " + date + ".", "Submit");
+  }
   persist("Customer routing recorded.");
   render();
 }
 
 function startMonitor(record) {
+  if (record.status !== "Submit" || record.renegotiating) return notify("Record customer routing first.", true);
   if (!validInputs()) return;
   const pending = pendingCustomerApproval(record);
   if (pending) return notify(pending, true);
@@ -2393,6 +2517,13 @@ function handleRecordAction(action) {
     }
     case "summary": downloadSummary(record); return;
     case "record-routing": recordCustomerRouting(record); return;
+    case "hold-customer":
+    case "void-customer":
+      if (record.status !== "Submit" || !customerDisposition(record, action === "void-customer" ? rejected : notSubmitted)) return;
+      phaseView = null;
+      persist(action === "void-customer" ? "Closed as REJ / VOID." : "Held for renegotiation.");
+      render(true);
+      return;
     case "monitor-co": startMonitor(record); return;
     case "budget-breakdown":
       if (!validInputs()) return;
@@ -2522,7 +2653,7 @@ document.addEventListener("click", event => {
       main.querySelector("#log-notes-dialog").close();
       break;
     case "save-client":
-      if (!validInputs()) break;
+      if (!validInputs() || !saveClientStatus(rec(), main.querySelector('[name="clientStatus"]').value)) break;
       persist("Client log updated.");
       view = "register";
       render(true);
@@ -2554,7 +2685,7 @@ document.addEventListener("click", event => {
     }
     case "complete-task": {
       const entry = state.tasks.find(task => task.id === value);
-      if (entry && ![pcoApprovalTask, budgetApprovalTask, controlsHandoffTask, phaseCodeTask, doaTask, "notice"].includes(workflowTaskKey(entry))) {
+      if (entry && ![pcoApprovalTask, budgetApprovalTask, controlsHandoffTask, phaseCodeTask, doaTask, "notice", "customer"].includes(workflowTaskKey(entry))) {
         entry.done = true;
         persist("Task marked complete.");
         render();
@@ -2652,7 +2783,7 @@ main.addEventListener("input", ({ target }) => {
     pricingBefore.set(target, { ...read(path.slice(0, path.lastIndexOf("."))) });
   }
   if (value && (path.endsWith(".clientLog.sentDate") || path.endsWith(".clientLog.approvalDate") ||
-      path.endsWith(".clientLog.preliminaryDate") || (path.endsWith(".clientLog.status") && clientStatuses.slice(0, 3).includes(value)))) {
+      path.endsWith(".clientLog.preliminaryDate"))) {
     const pending = pendingCustomerApproval(rec());
     if (pending) {
       target.value = read(path) || "";
@@ -2754,6 +2885,10 @@ async function initializeWorkspace() {
   }
   const savedTaskCount = state.tasks.length;
   let updatedDOA = false;
+  for (const client of [...Object.values(state.customerOrders || {}), ...state.records.map(item => item.clientLog)]) {
+    if (client?.status === "Not Submitted") client.status = notSubmitted;
+    if (client?.status === "Rejected or Voided") client.status = rejected;
+  }
   for (const record of state.records) {
     if (record.status !== "Record" || !record.pmApproved || (record.internalDate && record.internalEvidence)) continue;
     defaultCustomerValue(record);
