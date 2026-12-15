@@ -53,7 +53,6 @@ const workspace = (() => {
     if (!response.ok) throw new Error("Unable to load the SQLite workspace.");
     const result = await response.json();
     accept(result);
-    document.querySelector("#reset-data-dialog p").textContent = "This permanently clears the local SQLite workspace, including its change orders, revisions, tasks and attachments.";
     return result.state || fresh();
   }
 
@@ -107,10 +106,10 @@ const workspace = (() => {
     return true;
   }
 
-  async function clear() {
+  async function clear(empty) {
     if (!sql) return localStorage.removeItem(storageKey);
     if (dirty || saving || failed) throw new Error("Resolve pending changes before clearing the database.");
-    await send(fresh(),true);
+    await send(empty,true);
   }
 
   window.addEventListener("beforeunload", event => {

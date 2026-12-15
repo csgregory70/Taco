@@ -74,7 +74,12 @@ function openBrowser(start) {
   const local = new URL("index.html",import.meta.url);
   if (start !== null && !/^[a-f0-9]{64}$/.test(start)) throw new Error("Invalid local server.");
   local.hash = "start-sqlite=" + start;
-  const url = start ? local.href : origin;
+  let url = start ? local.href : origin;
+  if (process.argv.includes("--clear")) {
+    // Check for a separate file-mode copy in the default browser before opening SQLite.
+    local.hash = "clear-taco=" + port;
+    url = local.href;
+  }
   spawn("rundll32.exe",["url.dll,FileProtocolHandler",url],{windowsHide:true,stdio:"ignore"}).unref();
 }
 server.on("error",async error => {

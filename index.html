@@ -28,12 +28,17 @@
   <main id="main" tabindex="-1"></main>
   <dialog id="reset-data-dialog" aria-labelledby="reset-data-title">
     <form method="dialog">
-      <h2 id="reset-data-title">Reset Change Management data?</h2>
-      <p>This permanently clears setup, RFIs, change records, My Work tasks, and attachments saved for this copy of the app in this browser.</p>
+      <h2 id="reset-data-title">Clear Taco data</h2>
+      <p id="reset-data-scope"></p>
+      <p>This permanently removes project setup, rates, RFIs, drafts, all PCOs and COs, revisions, approvals, tasks, history and attachments. This cannot be undone.</p>
+      <p id="reset-data-prompt"><label class="field"><span>Type CLEAR to confirm</span>
+        <input id="reset-data-word" autocomplete="off" spellcheck="false">
+      </label></p>
       <p id="reset-data-error" role="alert" hidden></p>
       <div class="actions">
         <button class="button" value="cancel" autofocus>Cancel</button>
-        <button class="button primary" type="button" id="reset-data-confirm">Clear all data</button>
+        <button class="button" type="button" id="reset-data-skip" hidden>Keep browser copy</button>
+        <button class="button primary" type="button" id="reset-data-confirm" disabled>Clear all data</button>
       </div>
     </form>
   </dialog>
