@@ -1110,7 +1110,14 @@ function estimateApprovalKey(record) {
 
 const revisionReasons = ["Estimate correction", "Additional scope", "Customer request", "Negotiated price or schedule", "Rejected CO or resubmission", "Other"];
 const signedAmount = value => (value > 0 ? "+" : "") + dollars(value);
-const budgetAdjustment = record => record.revision?.baseline == null ? null : round(estimateTotal(record) - record.revision.baseline);
+function budgetAdjustment(record) {
+  const revision = record.revision;
+  if (revision?.baseline == null) return null;
+  const requested = estimateTotal(record);
+  // A scope or schedule change alone must not reduce a higher confirmed budget.
+  if (requested === revision.previous && revision.baseline > requested) return 0;
+  return round(requested - revision.baseline);
+}
 const revisionRates = () => Object.fromEntries(["localTax", "stateTax", "equipmentTax", "materialMarkup", "fabricatorMarkup", "subcontractMarkup"]
   .map(key => [key, num(state.setup[key])]));
 
@@ -1538,7 +1545,7 @@ function renderCO(record, path) {
     ["Phase codes", phaseCodes(record)], ["Priced estimate", dollars(estimateTotal(record))],
     ["Established budget", dollars(established(record))], ["Customer authorization date", record.customerDate]
   ], stage === "Budget" ? "budget-summary" : "")) : phaseRenderers[record.status](record, path);
-  if (!pricing && !history && !["Closed", "Estimate"].includes(record.status)) {
+  if (!pricing && !history && !["Closed", "Estimate", "Budget"].includes(record.status)) {
     body += actions(button("Save changes", "save-record"));
   }
   return heading("CO Log", stageTitles[history ? stage : record.status], reference(record) + " · " + record.title) +
@@ -2131,8 +2138,8 @@ function handleRecordAction(action) {
       if (missing >= 0) return warnField("budget." + missing + (codes[missing] ? ".established" : ".code"), "Enter the phase code and established budget.");
       const duplicate = codes.findIndex((code, i) => codes.indexOf(code) !== i);
       if (duplicate >= 0) return warnField("budget." + duplicate + ".code", "Use a distinct phase code for each budget row.");
-      if (record.revision && round(established(record)) !== estimateTotal(record)) {
-        return warnField("budget.0.established", "The established amounts must total " + dollars(estimateTotal(record)) + " for this revision.");
+      if (record.revision && round(established(record)) < estimateTotal(record)) {
+        return warnField("budget.0.established", "The established amounts must total at least " + dollars(estimateTotal(record)) + " for this revision.");
       }
       if (!record.budgetConfirmed) return warnField("budgetConfirmed", "Confirm Project Controls acknowledgment and the established budget.");
       if (record.revision && !record.scheduleConfirmed) return warnField("scheduleConfirmed", "Confirm the schedule review with Project Controls.");
