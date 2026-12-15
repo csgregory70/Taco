@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1560" viewBox="0 0 1200 1560" role="img" aria-labelledby="title desc">
 <title id="title">Change Order Management | Application relationships</title>
-<desc id="desc">Project owns change orders, customer orders, RFIs and documents. A contractor change may link to one customer order. Tasks and history belong to the change. Each revision has estimate lines, schedule impacts, budgets, approvals and supporting documents. The log reports one row per contractor change.</desc>
+<desc id="desc">Project owns change orders, customer orders, RFIs and documents. A contractor change may link to one customer order. Tasks and history belong to the change. Each revision tracks its DOA role and approval route, estimate lines, schedule impacts, budgets, approvals and supporting documents. The log reports one row per contractor change.</desc>
 <defs>
   <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#116b75" d="M0 0L10 5L0 10Z"/></marker>
   <marker id="view" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#975717" d="M0 0L10 5L0 10Z"/></marker>
@@ -14,82 +14,84 @@
 <text x="101" y="134" text-anchor="start" font-size="16" font-weight="700" fill="#37526a">Parent to child</text>
 <path d="M292 128H340" fill="none" stroke="#975717" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#view)" />
 <text x="354" y="134" text-anchor="start" font-size="16" font-weight="700" fill="#37526a">Derived view</text>
+<path d="M502 128H550" fill="none" stroke="#116b75" stroke-width="2.4" stroke-dasharray="7 5" marker-end="url(#tip)" />
+<text x="564" y="134" font-size="16" font-weight="700" fill="#37526a">Text reference</text>
 <text x="1160" y="134" text-anchor="end" font-size="16" font-weight="700" fill="#37526a">One project per SQLite workspace</text>
 <path d="M414 248H343" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M786 248H857" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M600 320V422" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M1010 320V370H724V422" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
-<text x="868" y="361" text-anchor="middle" font-size="15" font-weight="700" fill="#116b75">Optional link</text>
+<text x="868" y="361" text-anchor="middle" font-size="15" font-weight="700" fill="#116b75">0 or 1 customer per change</text>
 <path d="M414 500H343" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M786 500H857" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M600 586V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
-<text x="615" y="638" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">One or more versions</text>
+<text x="615" y="638" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">1 or more versions</text>
 <path d="M479 176V155H20V636H191V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M190 320V370H476V422" fill="none" stroke="#116b75" stroke-width="2.4" stroke-dasharray="7 5" stroke-linejoin="round" marker-end="url(#tip)" />
-<text x="332" y="361" text-anchor="middle" font-size="15" font-weight="700" fill="#116b75">Change source</text>
+<text x="332" y="361" text-anchor="middle" font-size="15" font-weight="700" fill="#116b75">RFI number → PCO / CO</text>
 <text x="57" y="626" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">Project files</text>
 <path d="M414 766H343" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M786 766H857" fill="none" stroke="#975717" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#view)" />
 <g><rect x="40" y="176" width="302" height="144" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="58" y="208" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">RFI</text>
-<text x="58" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Enter the RFI number as the PCO’s</text>
-<text x="58" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">change source. The CO retains</text>
-<text x="58" y="280" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">that reference after approval.</text>
+<text x="58" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">The RFI number can serve as</text>
+<text x="58" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">the change source. The PCO</text>
+<text x="58" y="280" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">retains it when it becomes a CO.</text>
 <text x="58" y="302" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">Project link  ·  projectID</text>
 </g>
 <g><rect x="414" y="176" width="372" height="144" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
 <text x="432" y="208" text-anchor="start" font-size="21" font-weight="700" fill="#116b75">Project</text>
-<text x="432" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Job, contract, rates and project setup.</text>
-<text x="432" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Also holds the open PCO draft.</text>
+<text x="432" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Project setup, contract terms, taxes,</text>
+<text x="432" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">markups, rate tables and the PCO draft.</text>
 <text x="432" y="302" text-anchor="start" font-size="14" font-weight="700" fill="#116b75">Primary key  ·  projectID</text>
 </g>
 <g><rect x="858" y="176" width="302" height="144" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="876" y="208" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">CustomerCO</text>
-<text x="876" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">One customer number can cover</text>
-<text x="876" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">many contractor COs. Approval</text>
-<text x="876" y="280" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">and amendment details are shared.</text>
+<text x="876" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Several COs may share a number,</text>
+<text x="876" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">submittal date, customer approval</text>
+<text x="876" y="280" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">and amendment details.</text>
 <text x="876" y="302" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">Primary key  ·  customerKey</text>
 </g>
 <g><rect x="40" y="424" width="302" height="162" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="58" y="456" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Task</text>
-<text x="58" y="484" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">My Work lists assignments by</text>
-<text x="58" y="506" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">owner and due date. Past tasks</text>
-<text x="58" y="528" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">remain with the same change.</text>
+<text x="58" y="484" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">My Work assigns PM, DOA and</text>
+<text x="58" y="506" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">routing tasks. Superseded tasks</text>
+<text x="58" y="528" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">stay with the same change.</text>
 <text x="58" y="568" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">Change link  ·  orderID</text>
 </g>
 <g><rect x="414" y="424" width="372" height="162" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
 <text x="432" y="456" text-anchor="start" font-size="21" font-weight="700" fill="#116b75">ChangeOrder (PCO / CO)</text>
-<text x="432" y="484" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">One record follows a PCO through its</text>
-<text x="432" y="506" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">conversion to a CO. Each change links</text>
-<text x="432" y="528" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">to zero or one customer number.</text>
+<text x="432" y="484" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">One orderID follows a PCO into a CO.</text>
+<text x="432" y="506" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">currentVersion tracks work in progress.</text>
+<text x="432" y="528" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">logVersion selects the CO Log estimate.</text>
 <text x="432" y="568" text-anchor="start" font-size="14" font-weight="700" fill="#116b75">Primary key  ·  orderID</text>
 </g>
 <g><rect x="858" y="424" width="302" height="162" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="876" y="456" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">ActivityHistory</text>
-<text x="876" y="484" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Each entry records the action,</text>
-<text x="876" y="506" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">time, sheet and revision when</text>
-<text x="876" y="528" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">the action occurred.</text>
+<text x="876" y="484" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Records the actor, time, revision</text>
+<text x="876" y="506" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">and sheet for each action, including</text>
+<text x="876" y="528" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">declines and requested changes.</text>
 <text x="876" y="568" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">Change link  ·  orderID</text>
 </g>
 <g><rect x="40" y="686" width="302" height="164" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="58" y="718" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Document</text>
-<text x="58" y="746" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Stores file content and metadata</text>
-<text x="58" y="768" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">for project setup, the PCO draft</text>
-<text x="58" y="790" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">or a specific revision.</text>
+<text x="58" y="746" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Project files, draft attachments,</text>
+<text x="58" y="768" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">revision documents and signed</text>
+<text x="58" y="790" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Commercials VP reviews.</text>
 <text x="58" y="832" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">projectID  ·  optional orderID + version</text>
 </g>
 <g><rect x="414" y="686" width="372" height="164" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
 <text x="432" y="718" text-anchor="start" font-size="21" font-weight="700" fill="#116b75">CORevision</text>
-<text x="432" y="746" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Each version holds scope, pricing basis</text>
-<text x="432" y="768" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">and workflow status. Prior approvals</text>
-<text x="432" y="790" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">remain available during revision.</text>
+<text x="432" y="746" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Scope, estimate, workflow stage, CO value,</text>
+<text x="432" y="768" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">DOA title, approval route and evidence</text>
+<text x="432" y="790" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">type belong to each revision.</text>
 <text x="432" y="832" text-anchor="start" font-size="14" font-weight="700" fill="#116b75">Primary key  ·  orderID + version</text>
 </g>
 <g><rect x="858" y="686" width="302" height="164" rx="12" fill="#fff5e3" stroke="#d6a464" stroke-width="1.5"/>
 <text x="876" y="718" text-anchor="start" font-size="21" font-weight="700" fill="#975717">vw_COLog</text>
 <text x="876" y="746" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">One row per contractor change.</text>
-<text x="876" y="768" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Combines the approved estimate</text>
-<text x="876" y="790" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">with current customer details.</text>
+<text x="876" y="768" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Shows logVersion costs, current</text>
+<text x="876" y="790" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">stage and linked customer data.</text>
 <text x="876" y="832" text-anchor="start" font-size="14" font-weight="700" fill="#975717">Uses logVersion and customerKey</text>
 </g>
 <path d="M600 850V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
@@ -134,19 +136,19 @@
 </g>
 <g><rect x="435" y="1185" width="330" height="138" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="453" y="1217" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Budget</text>
-<text x="453" y="1245" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Requested and established amounts,</text>
-<text x="453" y="1267" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">allocations and actual costs.</text>
+<text x="453" y="1245" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Phase codes, requested and established</text>
+<text x="453" y="1267" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">amounts, allocations, costs and progress.</text>
 <text x="453" y="1305" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per budget line</text>
 </g>
 <path d="M995 1158V1183" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <g><rect x="830" y="1185" width="330" height="138" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="848" y="1217" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Approval</text>
-<text x="848" y="1245" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">PM decisions, confirmations and</text>
-<text x="848" y="1267" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">customer authorization dates.</text>
-<text x="848" y="1305" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">One row per approval field</text>
+<text x="848" y="1245" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">PM, DOA and Commercials dates,</text>
+<text x="848" y="1267" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">PC checks and customer authorization.</text>
+<text x="848" y="1305" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">Key  ·  orderID + version + kind</text>
 </g>
 <rect x="40" y="1372" width="1120" height="144" rx="12" fill="#10304a"/>
-<text x="66" y="1409" text-anchor="start" font-size="21" font-weight="700" fill="white">Example of a shared customer change</text>
-<text x="66" y="1444" text-anchor="start" font-size="18" font-weight="400" fill="#e4f1f7">Customer CO 17 covers CO-3 and CO-4. Record approval and amendment details once. Both log rows show them.</text>
-<text x="66" y="1479" text-anchor="start" font-size="18" font-weight="400" fill="#e4f1f7">If CO-3 Rev B awaits PM approval, the log keeps Rev A’s estimate. CO-4 keeps its own amount and revision.</text>
+<text x="66" y="1409" text-anchor="start" font-size="21" font-weight="700" fill="white">How a shared customer number affects routing</text>
+<text x="66" y="1444" text-anchor="start" font-size="18" font-weight="400" fill="#e4f1f7">CO-3 and CO-4 share a customer number. Each needs its own PM approval and any required DOA and Commercials reviews.</text>
+<text x="66" y="1479" text-anchor="start" font-size="18" font-weight="400" fill="#e4f1f7">Recording customer routing sets one submittal date for both COs and closes revisions for both.</text>
 </g></svg>
