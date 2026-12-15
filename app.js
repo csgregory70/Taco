@@ -1264,7 +1264,7 @@ function renderEstimate(record, path) {
       field("", "Primoris Job Number", { value: model.job, readonly: true, wide: true }),
       field(path + ".estimateScope", "Description of work", { value: record.estimateScope ?? record.scope, type: "textarea", wide: true, required: true, readonly: Boolean(record.controlsApproval) })
     )), card("Approval and CO log", "", details([["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status]]) +
-      '<div style="margin-top:16px">' + fields(field("", "Customer CO Number", { value: record.customerNumber, readonly: true }), field("", "Primoris CO Number", { value: reference(record), readonly: true })) + '</div>')) + '</div>',
+      '<div style="margin-top:16px">' + field("", "Primoris CO Number", { value: reference(record), readonly: true }) + '</div>')) + '</div>',
     (record.basis === "T&M" ? banner("Timekeeping import requires a connection. Enter verified PCO-tagged hours here.") : "") + pricingCard("direct", path),
     pricingCard("indirect", path),
     pricingCard("owned", path) + pricingCard("motor", path) + pricingCard("other", path),
