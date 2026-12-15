@@ -5,6 +5,9 @@ const TacoModel = (() => {
   const clean = value => String(value ?? "").trim();
   const num = value => Number(value) || 0;
   const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
+  const projectSetup = setup => ({
+    company: "12", job: "24005", projectTitle: "Rayburn Res II Early Works", labor: [], equipment: [], ...setup
+  });
   const sharedFields = ["status", "sentDate", "sentTo", "preliminaryType", "preliminaryDate",
     "approvalDate", "approvedBy", "amendmentSentDate", "amendmentSentTo", "amendmentNumber", "executionDate", "amendmentReceipt"];
   const customerKey = number => clean(number) ? "#" + clean(number).toUpperCase() : "";
@@ -38,6 +41,7 @@ const TacoModel = (() => {
   }
 
   function normalize(state) {
+    state.setup = projectSetup(state.setup);
     state.rfis ??= [];
     state.draft ??= {};
     const importing = !state.customerOrders;
@@ -66,6 +70,6 @@ const TacoModel = (() => {
     const percent = (chosen.includes("Sales tax") ? sales : 0) + (chosen.toLowerCase().includes("equipment use tax") ? num(setup.equipmentTax) : 0);
     return round(time * (1 + percent / 100));
   }
-  return { customerKey, sharedFields, shared, client, linkCustomer, normalize, lineCost };
+  return { projectSetup, customerKey, sharedFields, shared, client, linkCustomer, normalize, lineCost };
 })();
 if (typeof module !== "undefined") module.exports = TacoModel;

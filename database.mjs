@@ -20,7 +20,7 @@ PRAGMA foreign_keys=ON;
 PRAGMA busy_timeout=3000;
 CREATE TABLE IF NOT EXISTS Project(
   projectID INTEGER PRIMARY KEY CHECK(projectID=1), generation INTEGER NOT NULL,
-  data TEXT NOT NULL, draft TEXT NOT NULL, ${generated(["job","customer","contractNumber","originalContractValue"])}
+  data TEXT NOT NULL, draft TEXT NOT NULL, ${generated(["job","customer","contractNumber","originalContractValue","company","projectTitle"])}
 );
 CREATE TABLE IF NOT EXISTS CustomerCO(
   projectID INTEGER REFERENCES Project, customerKey TEXT PRIMARY KEY, customerNumber TEXT NOT NULL,
@@ -120,6 +120,12 @@ LEFT JOIN budgets b ON b.orderID=r.orderID AND b.version=r.version;
 export function openWorkspace(filename) {
   const db = new DatabaseSync(filename);
   db.exec(schema);
+  // Expose the same setup fields on workspaces created before the project header was editable.
+  const projectColumns = db.prepare("PRAGMA table_xinfo(Project)").all();
+  for (const key of ["company", "projectTitle"]) {
+    if (!projectColumns.some(column => column.name === key))
+      db.exec("ALTER TABLE Project ADD COLUMN " + generated([key]));
+  }
   const statements = new Map();
   function query(sql) {
     if (!statements.has(sql)) statements.set(sql, db.prepare(sql));

@@ -13,8 +13,8 @@ const budgetApprovalTask = "approve-budget";
 const controlsHandoffTask = "submit-to-controls";
 const phaseCodeTask = "budget";
 const pmRole = "Project Manager";
-const projectTitle = "Rayburn Res II Early Works";
-const fresh = () => ({ setup: { job: "24005", labor: [], equipment: [] }, records: [], rfis: [], tasks: [], draft: {} });
+const fresh = () => ({ setup: TacoModel.projectSetup(), records: [], rfis: [], tasks: [], draft: {} });
+const projectLabel = (separator = " / ") => "Company " + state.setup.company + separator + "Job " + state.setup.job;
 let storageUnavailable = false;
 let state = fresh();
 
@@ -357,7 +357,8 @@ function renderSetup() {
   let contents;
   if (setupTab === 0) {
     const customer = fields(
-      field("setup.job", "Primoris project number", { readonly: true }), field("setup.customer", "Customer name"),
+      field("setup.company", "Company number"), field("setup.job", "Primoris project number"),
+      field("setup.projectTitle", "Project title"), field("setup.customer", "Customer name"),
       field("setup.contractNumber", "Customer contract number"), field("setup.workOrder", "Customer work order", { placeholder: "If applicable" }),
       field("setup.purchaseOrder", "Purchase order number", { placeholder: "If applicable" }), field("setup.contact", "Customer point of contact"),
       field("setup.projectAddress", "Project address", { placeholder: "Street, city, state, ZIP" }), field("setup.customerAddress", "Customer address", { placeholder: "Street, city, state, ZIP" }),
@@ -384,9 +385,8 @@ function renderSetup() {
     const rateColumns = rowColumns([[ "name", labor ? "Labor classification" : "Equipment description"], ...["Hourly", "Daily", "Weekly", "Monthly"].map(period => [period.toLowerCase(), period + " ($)", currency])]);
     contents = card(setupTabs[setupTab], "Enter the applicable billing periods from the executed contract.", editTable("setup." + (labor ? "labor" : "equipment"), rateColumns));
   }
-  const setupActions = '<div class="setup-actions">' + button("Reset all data", "reset-data") +
-    (setupTab === 1 ? "" : primary("Save setup", "save-setup")) + "</div>";
-  return heading("Setup", "Project Change Setup", "Company 12 / Job " + state.setup.job, setupActions) +
+  const setupActions = setupTab === 1 ? "" : primary("Save setup", "save-setup");
+  return heading("Setup", "Project Change Setup", projectLabel(), setupActions) +
     '<div class="summary">' + badge("Project open", "green") + '</div>' + tabs(setupTabs, setupTab, "setup-tab") + contents;
 }
 
@@ -699,7 +699,7 @@ function refreshLogFromControl(action, value) {
 
 function clientProjectDetails() {
   return details([
-    ["Job number", state.setup.job], ["Project title", projectTitle],
+    ["Job number", state.setup.job], ["Project title", state.setup.projectTitle],
     ["Contract / PO / WO", [state.setup.contractNumber, state.setup.purchaseOrder, state.setup.workOrder].filter(clean).join(" / ")]
   ]);
 }
@@ -847,7 +847,7 @@ function renderDraft() {
     '</div>', '<span class="required">Required</span>');
   const views = ['<div class="open-change">' + columns(card("Change details", "", pcoFields("draft")), references + category) + '</div>', pcoDocuments("draft") + pcoSchedule("draft"),
     '<div class="open-change">' + columns(card("Review potential change order", "", '<div class="pco-review">' + pcoReview(state.draft) + '</div>'), references) + '</div>'];
-  return heading("CO Log", "Create Potential Change Order", "Company 12 / Job " + state.setup.job) +
+  return heading("CO Log", "Create Potential Change Order", projectLabel()) +
     tabs(["Change details", "Documents and schedule", "Review PCO"], draftStep, "draft-tab", draftStep) + views[draftStep] +
     actions(draftStep ? button("Back", "draft-tab", { value: draftStep - 1 }) : button("Back to deviation", "deviation"),
       draftStep === 2 ? primary("Create PCO", "create-pco") : primary("Next", "next-draft"));
@@ -1273,7 +1273,7 @@ function budgetEmailDraft(record, requested, forPM = false) {
       record.revision ? controlsRequest(record) : "Please open a phase code for the change below, establish the requested budget, and confirm the assigned code and budget.",
       ...(forPM || record.revision ? [] : ["", "Please also update the project schedule based on the PM-approved estimate below. Add the new work, adjust the listed activities by the indicated calendar days, and reflect any project extension in the completion date."]),
       "",
-      "Project: " + projectTitle + " (Job " + state.setup.job + ")",
+      "Project: " + state.setup.projectTitle + " (Job " + state.setup.job + ")",
       "Change: " + reference(record) + " — " + record.title,
       "PCO Category: " + (record.pcoCategory || "Not specified"),
       ...(record.revision ? ["Replaces Rev " + record.revision.from, "Phase codes: " + (phaseCodes(record) || "Pending"),
@@ -1629,6 +1629,8 @@ function watchReviewEnd() {
 }
 
 function render(focus = false) {
+  document.querySelector(".project strong").textContent = state.setup.projectTitle;
+  document.querySelector(".project small").textContent = projectLabel(" · ");
   const active = ["deviation", "draft", "record", "client-edit"].includes(view) ? "register" :
     ["pco-approval", "customer-notice"].includes(view) ? "work" : view === "rfi-edit" ? "rfi" : view;
   navigation.innerHTML = [["setup", "Setup"], ["rfi", "RFI Log"], ["register", "CO Log"], ["work", "My Work"], ["reference", "Process Reference"]].map(([key, label]) =>
@@ -2124,11 +2126,10 @@ document.addEventListener("click", event => {
     case "pricing-view": pricingView = Number(value); render(); break;
     case "save-setup": {
       if (!validInputs()) break;
-      persist("Project setup saved.");
+      persist(workspace.sql ? "Project setup saved to SQLite." : "Project setup saved in this browser.");
       render();
       break;
     }
-    case "reset-data": openResetDialog(); break;
     case "deviation": view = "deviation"; render(true); break;
     case "start-pco":
       if (!validInputs() || !clean(state.draft.source) || !clean(state.draft.scope)) break;
@@ -2365,6 +2366,7 @@ async function initializeWorkspace() {
     const data = await workspace.load();
     if (!data) return;
     state = data;
+    state.setup = TacoModel.projectSetup(state.setup);
   } catch (error) {
     main.textContent = "Workspace could not open. " + error.message;
     return;
