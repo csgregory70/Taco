@@ -501,9 +501,12 @@ function adjustedRevenue(entry) {
 
 function logEstimateValues(record) {
   const entered = record.clientLog?.testEstimate || {};
-  const row = workspace.logRow(record.id);
-  if (row) return logEstimateFields.map(spec => ({ ...spec,
+  const row = workspace.logRow(record.id) || estimateComponents(record);
+  return logEstimateFields.map(spec => ({ ...spec,
     value: clean(entered[spec.key]) === "" ? row[spec.key] ?? "" : entered[spec.key] }));
+}
+
+function estimateComponents(record) {
   const pricing = record.pricing || {};
   const hours = group => {
     const rows = pricing[group] || [];
@@ -515,14 +518,13 @@ function logEstimateValues(record) {
   const costsByType = (group, type) => cost(group, (pricing[group] || []).filter(row =>
     (group === "materials" ? materialSection(row) : row.type) === type));
   const equipmentCosts = ["owned", "motor", "other"].map(group => cost(group)).filter(value => value !== "");
-  const calculated = {
+  return {
     directHours: hours("direct"), directLabor: cost("direct"),
     indirectHours: hours("indirect"), indirectLabor: cost("indirect"),
     equipment: equipmentCosts.length ? round(equipmentCosts.reduce((total, value) => total + value, 0)) : "",
     directMaterials: costsByType("materials", "Direct"), indirectMaterials: costsByType("materials", "Indirect"),
     fabrication: costsByType("vendors", "Fabricator"), subcontracts: costsByType("vendors", "Subcontract")
   };
-  return logEstimateFields.map(spec => ({ ...spec, value: clean(entered[spec.key]) === "" ? calculated[spec.key] : entered[spec.key] }));
 }
 
 function clientTotals() {
@@ -1462,27 +1464,54 @@ function recordDocuments(record, path) {
     '<p class="small">No supporting documents.</p>';
 }
 
+function requestCostSummary(record) {
+  const costs = estimateComponents(record);
+  const labor = [...(record.pricing?.direct || []), ...(record.pricing?.indirect || [])];
+  const perDiem = round(labor.reduce((sum, row) => sum + num(row.diem), 0));
+  const hours = round(num(costs.directHours) + num(costs.indirectHours));
+  const breakdown = [
+    ["Labor cost", round(num(costs.directLabor) + num(costs.indirectLabor) - perDiem)],
+    ["Per diem cost", perDiem],
+    ["Equipment cost", num(costs.equipment)],
+    ["Material cost", round(num(costs.directMaterials) + num(costs.indirectMaterials))],
+    ["Fabrication cost", num(costs.fabrication)],
+    ["Subcontract cost", num(costs.subcontracts)]
+  ];
+  const amount = value => num(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const row = (label, value, currency = true) => '<div><dt>' + label + '</dt><dd>' +
+    (currency ? '<span>$</span>' : "") + '<strong>' + value + '</strong></dd></div>';
+  return '<dl class="request-costs" aria-label="Estimate details">' +
+    row("Total man-hours", amount(hours), false) +
+    breakdown.map(([label, value]) => row(label, value ? amount(value) : "—")).join("") +
+    row("Total billable cost", amount(estimateTotal(record))) + '</dl>';
+}
+
 function requestDetails(record, path, readOnly) {
   const setup = state.setup;
   const lines = estimateLineItems(record, true);
+  const sent = TacoModel.client(state, record).sentDate;
+  const line = (label, value, wide = false) => '<div' + (wide ? ' class="field-wide"' : '') + '><dt>' +
+    escapeHTML(label) + '</dt><dd>' + escapeHTML(value) + '</dd></div>';
   const references = [
-    ["Project", setup.projectTitle], ["Job number", setup.job], ["Customer", setup.customer],
-    ["Contract", setup.contractNumber], ["Work order", setup.workOrder], ["Purchase order", setup.purchaseOrder],
-    ["Change source", record.source], ["Date identified", record.identified], ["PM estimate approval", record.controlsApproval?.date],
+    ["Project", setup.projectTitle], ["Change source", record.source], ["Date identified", record.identified],
     ["PCO Category", record.pcoCategory], ["PCO Subcategory", record.pcoSubcategory], ["Customer contact", setup.contact]
   ];
-  return card("Change order details", "", '<div class="request-values">' + fields(
-    field(path + ".customerNumber", "Customer change number", { readonly: readOnly }),
-    field("", "Assigned phase codes", { value: phaseCodes(record), readonly: true }),
-    field("", "Change Order Value (USD)", { value: dollars(changeOrderValue(record)), readonly: true })
-  ) + '</div><div class="request-review stack">' +
-    details([["Scope of work", record.estimateScope ?? record.scope]]) +
+  const header = '<dl class="request-values">' + line("Client", setup.customer, true) +
+    line("Client Contract #", setup.contractNumber) + line("PIC Job #", setup.job) +
+    line("Work Order #", setup.workOrder) + line("PIC Contract Item", record.ci) +
+    line("Client PO #", setup.purchaseOrder) + line("PIC Change Order #", reference(record)) +
+    line("Submittal Date", sent ? formatWorkDate(sent) : "") +
+    '<div><dt>Customer change number</dt><dd>' + control(path + ".customerNumber", "Customer change number", { readonly: readOnly }) + '</dd></div>' +
+    line("Assigned phase codes", phaseCodes(record)) + line("Change Order Value (USD)", dollars(changeOrderValue(record))) +
+    line("Description of Work", record.estimateScope ?? record.scope, true) + '</dl>';
+  return card("Change order details", "", header + requestCostSummary(record) +
+    '<div class="request-review stack">' +
     '<details><summary>Project and change references</summary>' + details(references, "budget-summary") + '</details>' +
     (record.revision ? '<details open><summary>Revision changes</summary>' + details(revisionFacts(record), "budget-summary") + '</details>' : "") +
-    '<section><h2>Estimate details</h2>' + estimateTotals(record) + '</section>' +
-    (lines ? '<details><summary>View estimate line items</summary>' + lines +
+    '<details><summary>Estimate details</summary>' + details([["PM estimate approval", record.controlsApproval?.date]]) +
+      estimateTotals(record) + lines +
       (record.approvedRates ? reviewCard("Taxes and markups", "", details(taxFields.map(([key, label]) =>
-        [label, record.approvedRates[key]]), "budget-summary")) : "") + '</details>' : "") +
+        [label, record.approvedRates[key]]), "budget-summary")) : "") + '</details>' +
     '<section><h2>Schedule estimate (calendar days)</h2>' + reviewRows(scheduleRows(record), scheduleColumns) + '</section>' +
     '<section><h2>Supporting documents</h2>' + recordDocuments(record, path) + '</section></div>');
 }
