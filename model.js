@@ -6,7 +6,10 @@ const TacoModel = (() => {
   const num = value => Number(value) || 0;
   const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
   const projectSetup = setup => ({
-    company: "12", job: "24005", projectTitle: "Rayburn Res II Early Works", labor: [], equipment: [], ...setup
+    company: "", job: "", projectTitle: "", labor: [], equipment: [],
+    // Older copies of the original job stored only its number.
+    ...(setup?.job === "24005" ? { company: "12", projectTitle: "Rayburn Res II Early Works" } : {}),
+    ...setup
   });
   const sharedFields = ["status", "sentDate", "sentTo", "preliminaryType", "preliminaryDate",
     "approvalDate", "approvedBy", "amendmentSentDate", "amendmentSentTo", "amendmentNumber", "executionDate", "amendmentReceipt"];

@@ -14,7 +14,9 @@ const controlsHandoffTask = "submit-to-controls";
 const phaseCodeTask = "budget";
 const pmRole = "Project Manager";
 const fresh = () => ({ setup: TacoModel.projectSetup(), records: [], rfis: [], tasks: [], draft: {} });
-const projectLabel = (separator = " / ") => "Company " + state.setup.company + separator + "Job " + state.setup.job;
+const projectLabel = (separator = " / ") => [
+  state.setup.company && "Company " + state.setup.company, state.setup.job && "Job " + state.setup.job
+].filter(Boolean).join(separator);
 let storageUnavailable = false;
 let state = fresh();
 
@@ -2402,7 +2404,7 @@ function openResetDialog() {
   if (resetDialog.open) return;
   const project = [state.setup.projectTitle, state.setup.job && "Job " + state.setup.job].filter(Boolean).join(" · ");
   document.querySelector("#reset-data-scope").textContent = workspace.sql
-    ? "SQLite workspace.sqlite · " + project + " · " + state.records.length + " change records. Reload any other open Taco tabs after clearing."
+    ? "SQLite workspace.sqlite · " + (project || "No project specified") + " · " + state.records.length + " change records. Reload any other open Taco tabs after clearing."
     : "This clears only the separate Taco copy in this browser." +
       (clearTarget ? " The SQLite workspace has its own confirmation next." : "");
   resetSkip.hidden = !clearTarget;
@@ -2450,7 +2452,6 @@ resetConfirm.addEventListener("click", async () => {
   clearing = true;
   resetConfirm.disabled = true;
   const empty = fresh();
-  empty.setup = { company: "", job: "", projectTitle: "", labor: [], equipment: [] };
   try {
     await workspace.clear(empty);
   } catch (cause) {

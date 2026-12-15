@@ -1,5 +1,7 @@
 import { createServer } from "node:http";
-import { readFileSync, mkdirSync } from "node:fs";
+import { readFileSync, mkdirSync, writeFileSync, unlink } from "node:fs";
+import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -70,15 +72,23 @@ const server = createServer(async (req,res) => {
 function startupToken() {
   return workspace.generation() ? null : token;
 }
+function fileLaunchURL(target) {
+  // Windows can strip a fragment when opening a local file. Let the browser
+  // navigate to the exact index.html URL so it also sees that file's storage.
+  const path = join(tmpdir(), "Taco-" + randomBytes(16).toString("hex") + ".html");
+  writeFileSync(path, '<!doctype html><meta charset="utf-8"><title>Opening Taco</title>' +
+    '<script>location.replace(' + JSON.stringify(target.href) + ')</script>', {flag:"wx"});
+  setTimeout(() => unlink(path, () => {}), 10000);
+  return pathToFileURL(path).href;
+}
 function openBrowser(start) {
-  const local = new URL("index.html",import.meta.url);
   if (start !== null && !/^[a-f0-9]{64}$/.test(start)) throw new Error("Invalid local server.");
-  local.hash = "start-sqlite=" + start;
-  let url = start ? local.href : origin;
-  if (process.argv.includes("--clear")) {
-    // Check for a separate file-mode copy in the default browser before opening SQLite.
-    local.hash = "clear-taco=" + port;
-    url = local.href;
+  const clear = process.argv.includes("--clear");
+  let url = origin;
+  if (clear || start) {
+    const local = new URL("index.html",import.meta.url);
+    local.hash = clear ? "clear-taco=" + port : "start-sqlite=" + start + "-" + port;
+    url = fileLaunchURL(local);
   }
   spawn("rundll32.exe",["url.dll,FileProtocolHandler",url],{windowsHide:true,stdio:"ignore"}).unref();
 }

@@ -16,9 +16,9 @@ const workspace = (() => {
   async function load() {
     if (!sql) {
       const data = localStorage.getItem(storageKey);
-      const startup = location.hash.match(/^#start-sqlite=([a-f0-9]{64})$/);
+      const startup = location.hash.match(/^#start-sqlite=([a-f0-9]{64})(?:-(\d{1,5}))?$/);
       if (location.protocol === "file:" && startup) {
-        const url = "http://127.0.0.1:48735/";
+        const url = "http://127.0.0.1:" + (startup[2] || "48735") + "/";
         if (data && confirm("Copy this browser’s revision workspace into the empty local SQLite database? The browser copy will remain unchanged.")) {
           const form = document.createElement("form");
           form.method = "post";
