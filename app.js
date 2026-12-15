@@ -1398,8 +1398,8 @@ function recordStage(record, path) {
     field("", "Scope of work", { value: (record.estimateScope ?? record.scope), type: "textarea", wide: true, readonly: true })
   )), card("Customer package", "", details([["CO summary sheet", reference(record)], ["Supporting files", supportingFiles(record).map(file => file.name).join(", ")],
     ["Customer form", form?.name || "Set up a form if the contract requires one"]]) +
-    actions(button("Download CO summary", "summary"),
-      button("Get customer form", "download", { value: "setup.customerForm:0", disabled: !form })) +
+    '<div class="actions start">' + button("Download CO summary", "summary") +
+      button("Get customer form", "download", { value: "setup.customerForm:0", disabled: !form }) + '</div>' +
     '<hr class="divider">' + field(path + ".doaApprover", "Applicable DOA approver", { type: "select", choices: approvalBands.slice(1).flatMap(band => band.roles) }) +
     '<p class="hint">Select an applicable approver for customer changes over $150,000. See the DOA tab for limits.</p>' +
     check(path + ".pmPackage", "PM approved the priced change and customer package") +
