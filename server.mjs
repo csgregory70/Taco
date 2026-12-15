@@ -1,6 +1,5 @@
 import { createServer } from "node:http";
 import { readFileSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -9,7 +8,7 @@ import { openWorkspace } from "./database.mjs";
 const port = Number(process.env.TACO_PORT || 48735);
 const host = "127.0.0.1:" + port;
 const origin = "http://" + host;
-const folder = process.env.TACO_DATA_DIR || join(process.env.LOCALAPPDATA || homedir(), "Taco-Revisions");
+const folder = process.env.TACO_DATA_DIR || import.meta.dirname;
 const files = new Map(Object.entries({"/":"text/html","/index.html":"text/html","/styles.css":"text/css",
   "/COM_Workflow.svg":"image/svg+xml","/COM_Relationships.svg":"image/svg+xml",
   "/model.js":"text/javascript","/workspace.js":"text/javascript","/app.js":"text/javascript","/psc-logo.jpg":"image/jpeg"}));
