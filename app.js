@@ -1417,10 +1417,9 @@ function recordStage(record, path) {
     ["Customer form", form?.name || "Set up a form if the contract requires one"]]) +
     '<div class="actions start">' + button("Download CO summary", "summary") +
       button("Get customer form", "download", { value: "setup.customerForm:0", disabled: !form }) + '</div>' +
-    '<hr class="divider">' + check(path + ".pmPackage", "PM approved the priced change and customer package") +
-    approverField(record, path) +
+    '<hr class="divider">' + approverField(record, path) +
     '<p class="hint">PM approval is always required. Above ' + wholeDollars.format(pmLimit) + ', confirm the additional approver for your division.</p>' +
-    actions(primary("Start approval workflow", "start-approval")))) + '</div>';
+    actions(primary("Record PM approval and start workflow", "start-approval")))) + '</div>';
 }
 
 function needsAdditionalApproval(record) {
@@ -2051,7 +2050,6 @@ function requestBudget(record, draftOnly = false) {
 
 function startApproval(record) {
   if (!validInputs()) return;
-  if (!record.pmPackage) return warnField("pmPackage", "Record PM approval of the customer package first.");
   if (clean(record.customerValue) === "") return warnField("customerValue", "Enter the customer change order value first.");
   const amount = num(record.customerValue);
   if (amount > maxDOALimit) return warnField("customerValue", "Confirm higher approval authority before routing this change to the Customer.");
@@ -2061,6 +2059,7 @@ function startApproval(record) {
   }
   const needsCommercials = amount > commercialsReviewThreshold;
   if (!clean(state.setup.contact)) return notify("Enter the customer point of contact in Setup.", true);
+  record.pmPackage = true;
   record.pmApproved = today();
   finishTask(record, "estimate");
   log(record, "PM approved the priced change and customer package.");
