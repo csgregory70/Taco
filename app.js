@@ -1486,10 +1486,6 @@ function requestDetails(record, path, readOnly) {
   const sent = TacoModel.client(state, record).sentDate;
   const costs = estimateComponents(record);
   const hours = round(num(costs.directHours) + num(costs.indirectHours));
-  const references = [
-    ["Project", setup.projectTitle], ["Change source", record.source], ["Date identified", record.identified],
-    ["PCO Category", record.pcoCategory], ["PCO Subcategory", record.pcoSubcategory], ["Customer contact", setup.contact]
-  ];
   const header = details([
     ["Client", setup.customer], ["PIC job #", setup.job], ["PIC change order #", reference(record)],
     ["Client contract #", setup.contractNumber], ["Work order #", setup.workOrder], ["Client PO #", setup.purchaseOrder],
@@ -1500,7 +1496,6 @@ function requestDetails(record, path, readOnly) {
     details([["Description of work", record.estimateScope ?? record.scope]]) +
     field("", "Total man-hours", { value: hours.toLocaleString("en-US", { minimumFractionDigits: 2 }), readonly: true }) +
     requestCostSummary(record, costs) +
-    '<details><summary>Project and change references</summary>' + details(references, "budget-summary") + '</details>' +
     (record.revision ? '<details open><summary>Revision changes</summary>' + details(revisionFacts(record), "budget-summary") + '</details>' : "") +
     '<details><summary>Estimate details</summary>' + details([["PM estimate approval", record.controlsApproval?.date]]) +
       estimateTotals(record) + lines +
