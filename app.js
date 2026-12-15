@@ -1464,11 +1464,9 @@ function recordDocuments(record, path) {
     '<p class="small">No supporting documents.</p>';
 }
 
-function requestCostSummary(record) {
-  const costs = estimateComponents(record);
+function requestCostSummary(record, costs) {
   const labor = [...(record.pricing?.direct || []), ...(record.pricing?.indirect || [])];
   const perDiem = round(labor.reduce((sum, row) => sum + num(row.diem), 0));
-  const hours = round(num(costs.directHours) + num(costs.indirectHours));
   const breakdown = [
     ["Labor cost", round(num(costs.directLabor) + num(costs.indirectLabor) - perDiem)],
     ["Per diem cost", perDiem],
@@ -1477,35 +1475,32 @@ function requestCostSummary(record) {
     ["Fabrication cost", num(costs.fabrication)],
     ["Subcontract cost", num(costs.subcontracts)]
   ];
-  const amount = value => num(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const row = (label, value, currency = true) => '<div><dt>' + label + '</dt><dd>' +
-    (currency ? '<span>$</span>' : "") + '<strong>' + value + '</strong></dd></div>';
-  return '<dl class="request-costs" aria-label="Estimate details">' +
-    row("Total man-hours", amount(hours), false) +
-    breakdown.map(([label, value]) => row(label, value ? amount(value) : "—")).join("") +
-    row("Total billable cost", amount(estimateTotal(record))) + '</dl>';
+  return table(["Cost category", "Amount (USD)"],
+    breakdown.map(([label, value]) => [label, value ? dollars(value) : "—"]),
+    totalRow("Total billable cost", estimateTotal(record), 1));
 }
 
 function requestDetails(record, path, readOnly) {
   const setup = state.setup;
   const lines = estimateLineItems(record, true);
   const sent = TacoModel.client(state, record).sentDate;
-  const line = (label, value, wide = false) => '<div' + (wide ? ' class="field-wide"' : '') + '><dt>' +
-    escapeHTML(label) + '</dt><dd>' + escapeHTML(value) + '</dd></div>';
+  const costs = estimateComponents(record);
+  const hours = round(num(costs.directHours) + num(costs.indirectHours));
   const references = [
     ["Project", setup.projectTitle], ["Change source", record.source], ["Date identified", record.identified],
     ["PCO Category", record.pcoCategory], ["PCO Subcategory", record.pcoSubcategory], ["Customer contact", setup.contact]
   ];
-  const header = '<dl class="request-values">' + line("Client", setup.customer, true) +
-    line("Client Contract #", setup.contractNumber) + line("PIC Job #", setup.job) +
-    line("Work Order #", setup.workOrder) + line("PIC Contract Item", record.ci) +
-    line("Client PO #", setup.purchaseOrder) + line("PIC Change Order #", reference(record)) +
-    line("Submittal Date", sent ? formatWorkDate(sent) : "") +
-    '<div><dt>Customer change number</dt><dd>' + control(path + ".customerNumber", "Customer change number", { readonly: readOnly }) + '</dd></div>' +
-    line("Assigned phase codes", phaseCodes(record)) + line("Change Order Value (USD)", dollars(changeOrderValue(record))) +
-    line("Description of Work", record.estimateScope ?? record.scope, true) + '</dl>';
-  return card("Change order details", "", header + requestCostSummary(record) +
-    '<div class="request-review stack">' +
+  const header = details([
+    ["Client", setup.customer], ["PIC job #", setup.job], ["PIC change order #", reference(record)],
+    ["Client contract #", setup.contractNumber], ["Work order #", setup.workOrder], ["Client PO #", setup.purchaseOrder],
+    ["PIC contract item", record.ci || "—"], ["Assigned phase codes", phaseCodes(record)], ["Submittal date", formatWorkDate(sent)]
+  ], "budget-summary");
+  return card("Change order details", "", '<div class="request-review stack">' + header +
+    fields(field(path + ".customerNumber", "Customer change number", { readonly: readOnly }),
+      field("", "Change Order Value (USD)", { value: dollars(changeOrderValue(record)), readonly: true }),
+      field("", "Total man-hours", { value: hours.toLocaleString("en-US", { minimumFractionDigits: 2 }), readonly: true })) +
+    details([["Description of work", record.estimateScope ?? record.scope]]) +
+    requestCostSummary(record, costs) +
     '<details><summary>Project and change references</summary>' + details(references, "budget-summary") + '</details>' +
     (record.revision ? '<details open><summary>Revision changes</summary>' + details(revisionFacts(record), "budget-summary") + '</details>' : "") +
     '<details><summary>Estimate details</summary>' + details([["PM estimate approval", record.controlsApproval?.date]]) +
