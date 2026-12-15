@@ -335,13 +335,19 @@ function eligibleApprovers(value) {
   return approvalBands.filter(band => band.limit >= amount).flatMap(band => band.roles);
 }
 
-function approverField(record, path) {
+function packageApprovals(record, path) {
+  const buttons = (role, disabled) => '<div class="pm-actions">' +
+    primary("Email", "email-package", { value: role, disabled, aria: "Email " + role }) +
+    button("Record response", "package-response", { value: role, disabled, aria: "Record response from " + role }) + '</div>';
+  const pm = '<strong>Project Manager</strong>' +
+    (record.pmApproved ? " " + badge("Approved " + record.pmApproved, "green") : "") +
+    buttons("PM", Boolean(record.pmApproved));
+  if (Math.abs(num(record.customerValue)) <= pmLimit) return pm;
   const choices = eligibleApprovers(record.customerValue);
-  const additional = Math.abs(num(record.customerValue)) > pmLimit;
-  return field(path + ".doaApprover", additional ? "Additional DOA approver" : "DOA approver", {
-    type: "select", choices, disabled: choices.length < 2,
-    emptyLabel: choices.length ? "Select" : clean(record.customerValue) ? "Higher authority required" : "Enter the change order value"
-  });
+  return pm + '<hr class="divider">' + field(path + ".doaApprover", "Additional DOA approver", {
+    type: "select", choices, disabled: choices.length < 2, emptyLabel: choices.length ? "Select" : "Higher authority required"
+  }) + buttons("DOA approver", !record.pmApproved || !choices.includes(record.doaApprover)) + (choices.length ? "" :
+    '<p class="hint">Confirm higher approval authority for changes over ' + wholeDollars.format(maxDOALimit) + '.</p>');
 }
 const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
@@ -471,7 +477,7 @@ function logVersion(record) {
   const approved = record.controlsApproval ? record : record.revisions.at(-1);
   return { ...record, ...approved, customerNumber: record.customerNumber, clientLog: record.clientLog,
     scope: approved.estimateScope ?? approved.scope,
-    customerValue: clean(approved.customerValue) === "" ? estimateTotal(approved) : approved.customerValue };
+    customerValue: changeOrderValue(approved) };
 }
 
 function clientEntry(record) {
@@ -1028,10 +1034,14 @@ function estimateBreakdown(record) {
 const estimateTotal = record => round((record.estimatedBudget ?? estimateBreakdown(record))
   .reduce((total, row) => total + row.requested, 0));
 
+function changeOrderValue(record) {
+  if (record.status === "Record" && !record.pmApproved && record.budget?.length &&
+      record.budget.every(row => clean(row.established))) return round(established(record));
+  return clean(record.customerValue) ? record.customerValue : estimateTotal(record);
+}
+
 function defaultCustomerValue(record) {
-  if (!clean(record.customerValue) && (record.estimatedBudget ?? estimateBreakdown(record)).length) {
-    record.customerValue = estimateTotal(record);
-  }
+  record.customerValue = changeOrderValue(record);
   const choices = eligibleApprovers(record.customerValue);
   if (!choices.includes(record.doaApprover)) record.doaApprover = choices[0] || "";
 }
@@ -1283,22 +1293,30 @@ function readOnlyOverview(record, compact = false) {
   return overview;
 }
 
+function estimateLineItems(record, populatedOnly = false) {
+  return Object.entries(pricingGroups).filter(([group]) => !populatedOnly || record.pricing?.[group]?.length)
+    .map(([group, [label, columns]]) =>
+    reviewCard(group === "vendors" ? "Subcontractors" : label, "", reviewRows(record.pricing?.[group] || [], columns, group, record.approvedRates))).join("");
+}
+
 function estimateDetails(record) {
   const overview = readOnlyOverview(record);
-  const sections = Object.entries(pricingGroups).map(([group, [label, columns]]) =>
-    reviewCard(group === "vendors" ? "Subcontractors" : label, "", reviewRows(record.pricing?.[group] || [], columns, group, record.approvedRates))).join("");
   return '<details class="card" open><summary class="card-head">Estimate details (read-only)</summary><div class="card-body">' +
-    reviewCard("Overview", "", overview) + sections +
+    reviewCard("Overview", "", overview) + estimateLineItems(record) +
     reviewCard("Schedule", "Extensions in calendar days", reviewRows(scheduleRows(record), scheduleColumns)) + '</div></details>';
 }
 
-function estimateSummary(record, breakdown = estimateBreakdown(record), panel = card) {
+function estimateTotals(record, breakdown = record.estimatedBudget ?? estimateBreakdown(record)) {
   const extensions = scheduleRows(record).filter(row => clean(row.project) !== "");
   const days = extensions.reduce((sum, row) => sum + num(row.project), 0);
   const extension = extensions.length ? days + (days === 1 ? " calendar day" : " calendar days") : "—";
-  return panel("Estimate summary", "", table(["Cost category", "Estimated cost ($)"],
-      breakdown.map(row => [escapeHTML(row.scope), dollars(row.requested)]), totalRow("Estimate total", estimateTotal(record), 1) +
-      '<tr><td>Total project extension</td><td class="money">' + extension + '</td></tr>') +
+  return table(["Cost category", "Estimated cost ($)"],
+    breakdown.map(row => [escapeHTML(row.scope), dollars(row.requested)]), totalRow("Estimate total", estimateTotal(record), 1) +
+    '<tr><td>Total project extension</td><td class="money">' + extension + '</td></tr>');
+}
+
+function estimateSummary(record, breakdown, panel = card) {
+  return panel("Estimate summary", "", estimateTotals(record, breakdown) +
       (record.revision ? '<hr class="divider">' + details(revisionFacts(record)) : ""));
 }
 
@@ -1343,7 +1361,7 @@ let phaseView = null;
 const currentEstimateSheet = record => record.status === "Estimate" || phaseView === 0 ? estimateTabs[estimateTab] : "";
 const stageTitles = {
   Estimate: "Change Order Estimate", Budget: "Establish the Change Order Budget",
-  Record: "Record the Change Order", Submit: "Submit for Customer Approval",
+  Record: "Review Change Order Request", Submit: "Submit for Customer Approval",
   Monitor: "Monitor Change Order Work", Close: "Close the Change Order", Closed: "Change Order Closed"
 };
 const established = record => (record.budget || []).reduce((total, row) => total + num(row.established), 0);
@@ -1379,12 +1397,31 @@ function budgetEmailDraft(record, requested, forPM = false) {
   };
 }
 
-function budgetEmailLink(draft) {
-  const email = clean(state.setup.projectControlsEmail);
-  const recipient = /^[^@\s]+@[^@\s]+$/.test(email) ? email : "";
-  const mailto = "mailto:" + encodeURIComponent(recipient).replace("%40", "@") +
-    "?subject=" + encodeURIComponent(draft.subject) + "&body=" + encodeURIComponent(draft.body);
-  return { recipient, mailto };
+function emailDraft(draft, address) {
+  const email = clean(address);
+  const recipient = /^[^@\s,;]+@[^@\s,;]+$/.test(email) ? email : "";
+  return "mailto:" + encodeURIComponent(recipient).replace("%40", "@") +
+    "?subject=" + encodeURIComponent(draft.subject.replace(/[\r\n]+/g, " ")) + "&body=" + encodeURIComponent(draft.body);
+}
+
+function packageEmail(record, additional) {
+  const role = additional ? record.doaApprover : pmRole;
+  return emailDraft({
+    subject: "Customer package approval | " + reference(record) + " | " + record.title,
+    body: [
+      role + ",", "", "Please review the priced change and customer package before we issue it to the customer.",
+      "Please reply with your approval or any changes needed.", "",
+      "Project: " + state.setup.projectTitle + " (Job " + state.setup.job + ")",
+      "Change: " + reference(record) + " — " + record.title,
+      "Change order value: " + dollars(record.customerValue),
+      ...(additional ? ["PM approved on " + record.pmApproved] : []),
+      ...categoryEmail(record), "Phase codes: " + phaseCodes(record),
+      "Scope of work: " + (record.estimateScope ?? record.scope),
+      "Schedule: " + (scheduleSummary(record) || "No schedule changes listed"),
+      ...(record.accLink ? ["Change documents: " + record.accLink] : []),
+      ...supportingFiles(record).map(file => "- " + file.name)
+    ].join("\r\n")
+  }, additional ? "" : state.setup.pmEmail);
 }
 
 function budgetStage(record, path) {
@@ -1408,21 +1445,61 @@ function budgetStage(record, path) {
   return '<div class="open-change">' + columns(budget + confirmation, estimateSummary(record, record.estimatedBudget)) + '</div>';
 }
 
+const previewTypes = new Map([["pdf", "application/pdf"], ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"],
+  ["png", "image/png"], ["webp", "image/webp"], ["txt", "text/plain"]]);
+const previewType = file => previewTypes.get(file.name.split(".").pop().toLowerCase());
+
+function recordDocuments(record, path) {
+  const items = ["files", "estimateFiles"].flatMap(key => (record[key] || []).map((file, index) => {
+    const value = path + "." + key + ":" + index;
+    return button(file.name, "download", { className: "text compact", value }) +
+      (previewType(file) ? button("View", "view-document", { className: "compact", value, aria: "View " + file.name }) : "");
+  }));
+  if (/^https?:\/\//i.test(clean(record.accLink))) {
+    items.push('<a href="' + escapeHTML(record.accLink) + '" target="_blank" rel="noopener noreferrer">ACC document link</a>');
+  }
+  return items.length ? '<ul class="files">' + items.map(item => "<li>" + item + "</li>").join("") + '</ul>' :
+    '<p class="small">No supporting documents.</p>';
+}
+
+function requestDetails(record, path, readOnly) {
+  const setup = state.setup;
+  const lines = estimateLineItems(record, true);
+  const references = [
+    ["Project", setup.projectTitle], ["Job number", setup.job], ["Customer", setup.customer],
+    ["Contract", setup.contractNumber], ["Work order", setup.workOrder], ["Purchase order", setup.purchaseOrder],
+    ["Change source", record.source], ["Date identified", record.identified], ["PM estimate approval", record.controlsApproval?.date],
+    ["PCO Category", record.pcoCategory], ["PCO Subcategory", record.pcoSubcategory], ["Customer contact", setup.contact]
+  ];
+  return card("Change order details", "", '<div class="request-values">' + fields(
+    field(path + ".customerNumber", "Customer change number", { readonly: readOnly }),
+    field("", "Assigned phase codes", { value: phaseCodes(record), readonly: true }),
+    field("", "Change Order Value (USD)", { value: dollars(changeOrderValue(record)), readonly: true })
+  ) + '</div><div class="request-review stack">' +
+    details([["Scope of work", record.estimateScope ?? record.scope]]) +
+    '<details><summary>Project and change references</summary>' + details(references, "budget-summary") + '</details>' +
+    (record.revision ? '<details open><summary>Revision changes</summary>' + details(revisionFacts(record), "budget-summary") + '</details>' : "") +
+    '<section><h2>Estimate details</h2>' + estimateTotals(record) + '</section>' +
+    (lines ? '<details><summary>View estimate line items</summary>' + lines +
+      (record.approvedRates ? reviewCard("Taxes and markups", "", details(taxFields.map(([key, label]) =>
+        [label, record.approvedRates[key]]), "budget-summary")) : "") + '</details>' : "") +
+    '<section><h2>Schedule estimate (calendar days)</h2>' + reviewRows(scheduleRows(record), scheduleColumns) + '</section>' +
+    '<section><h2>Supporting documents</h2>' + recordDocuments(record, path) + '</section></div>');
+}
+
 function recordStage(record, path) {
   const form = state.setup.customerForm?.[0];
-  return '<div class="open-change">' + columns(card("Change order details", "", fields(
-    field(path + ".customerNumber", "Customer change number"), field("", "Assigned phase codes", { value: phaseCodes(record), readonly: true }),
-    field("", "Established budget (USD)", { value: dollars(established(record)), readonly: true }),
-    field(path + ".customerValue", "Change Order Value (USD)", { ...currency, required: true }),
-    field("", "Schedule estimate", { value: scheduleSummary(record), type: "textarea", wide: true, readonly: true }),
-    field("", "Scope of work", { value: (record.estimateScope ?? record.scope), type: "textarea", wide: true, readonly: true })
-  )), card("Customer package", "", details([["CO summary sheet", reference(record)], ["Supporting files", supportingFiles(record).map(file => file.name).join(", ")],
+  const readOnly = record.status !== "Record";
+  const approvals = readOnly ? details([["Approval route", record.approvalRoute], ["PM approval", record.pmApproved],
+    ...(needsAdditionalApproval(record) ? [["Additional DOA approval", record.internalDate]] : [])]) :
+    '<div id="package-approvals">' + packageApprovals(record, path) + '</div>';
+  return '<div class="open-change">' + columns(requestDetails(record, path, readOnly),
+  card("Customer package", "", details([["CO summary sheet", reference(record)],
     ["Customer form", form?.name || "Set up a form if the contract requires one"]]) +
     '<div class="actions start">' + button("Download CO summary", "summary") +
       button("Get customer form", "download", { value: "setup.customerForm:0", disabled: !form }) + '</div>' +
-    '<hr class="divider">' + approverField(record, path) +
-    '<p class="hint">PM approval is always required. Above ' + wholeDollars.format(pmLimit) + ', confirm the additional approver for your division.</p>' +
-    actions(primary("Record PM approval and start workflow", "start-approval")))) + '</div>';
+    '<hr class="divider">' + approvals)) +
+    '<dialog id="response-dialog" aria-labelledby="response-title"></dialog></div>';
 }
 
 function needsAdditionalApproval(record) {
@@ -1451,9 +1528,12 @@ function submitStage(record, path) {
   const needsCommercials = Boolean(record.commercialsReviewRequired);
   const pending = pendingCustomerApproval(record);
   const disabled = Boolean(pending);
-  return columns(card("Approval route and evidence", "", details([["Approval route", route], ["PM approval", record.pmApproved], ["Customer point of contact", state.setup.contact]]) +
+  const recorded = needsInternal && record.internalDate && record.internalEvidence;
+  return columns(card("Approval route and evidence", "", details([["Approval route", route], ["PM approval", record.pmApproved],
+    ...(recorded ? [["Additional DOA approval", record.internalDate + " · " + record.internalEvidence]] : []),
+    ["Customer point of contact", state.setup.contact]]) +
     '<hr class="divider">' + fields(
-      ...(needsInternal ? [
+      ...(needsInternal && !recorded ? [
         field(path + ".internalDate", "Additional DOA approval date", { type: "date", required: true }),
         field(path + ".internalEvidence", "Additional DOA approval evidence", { type: "select", choices: ["Signature", "Eligible email to PM"], required: true })
       ] : []),
@@ -1589,7 +1669,7 @@ function renderCO(record, path) {
   const index = phaseView ?? furthest;
   const stage = stages[index];
   const history = index < furthest;
-  let body = history && stage !== "Estimate" ? card(stage + " summary", "", details([
+  let body = history && !["Estimate", "Record"].includes(stage) ? card(stage + " summary", "", details([
     ["PCO predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision], ["Current status", record.status],
     ["Phase codes", phaseCodes(record)], ["Priced estimate", dollars(estimateTotal(record))],
     ["Established budget", dollars(established(record))], ["Customer authorization date", record.customerDate]
@@ -1707,6 +1787,8 @@ function workRows() {
           ? button("Review estimate", "review-estimate", { className: "compact", value: task.record })
         : workflowTaskKey(task) === controlsHandoffTask
           ? button("Project Controls Submittal", "open-handoff", { className: "compact", value: task.record })
+        : ["estimate", "customer"].includes(workflowTaskKey(task)) && recordsById.get(task.record)?.status === "Record"
+          ? button("Record response", "open", { className: "compact", value: task.record })
         : task.id === task.record + "-" + phaseCodeTask
           ? button("Enter Phase Code", "open", { className: "compact", value: task.record })
           : button("Mark complete", "complete-task", { className: "compact", value: task.id })
@@ -1893,10 +1975,16 @@ function saveDownload(name, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function downloadFile(path, index) {
+function downloadFile(path, index, preview = false) {
   const file = read(path)?.[index];
   if (!file) return;
   const data = Uint8Array.from(atob(file.data), character => character.charCodeAt(0));
+  if (preview && previewType(file)) {
+    const url = URL.createObjectURL(new Blob([data], { type: previewType(file) }));
+    window.open(url, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return;
+  }
   saveDownload(file.name, new Blob([data], { type: "application/octet-stream" }));
 }
 
@@ -1904,7 +1992,7 @@ function downloadSummary(record) {
   const lines = [reference(record), "PCO-" + record.id + " Rev " + record.pcoRevision, record.title, "",
     "Customer: " + clean(state.setup.customer), "Contract: " + clean(state.setup.contractNumber),
     "Customer change number: " + clean(record.customerNumber), "Pricing basis: " + record.basis,
-    "Phase codes: " + phaseCodes(record), "Established budget: " + dollars(established(record)),
+    "Phase codes: " + phaseCodes(record), "Change Order Value (USD): " + dollars(changeOrderValue(record)),
     "Schedule estimate:", ...scheduleSummary(record).split("\r\n"), "", "Scope of work", (record.estimateScope ?? record.scope), "", "Attachments",
     ...supportingFiles(record).map(file => file.name), clean(record.accLink)];
   saveDownload(reference(record).replaceAll(" ", "-") + "-summary.txt", new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }));
@@ -2022,7 +2110,7 @@ function requestBudget(record, draftOnly = false) {
   if (record.controlsApproval?.key !== estimateApprovalKey(record)) return notify("Record PM approval for this estimate first.", true);
   const requested = round(breakdown.reduce((total, row) => total + row.requested, 0));
   if (draftOnly) {
-    window.location.href = budgetEmailLink(budgetEmailDraft(record, requested)).mailto;
+    window.location.href = emailDraft(budgetEmailDraft(record, requested), state.setup.projectControlsEmail);
     return;
   }
   record.estimatedBudget = breakdown;
@@ -2042,25 +2130,76 @@ function requestBudget(record, draftOnly = false) {
     "Phase code and budget requested from Project Controls.", estimateTabs[estimateTab]);
 }
 
-function startApproval(record) {
-  if (!validInputs()) return;
-  if (clean(record.customerValue) === "") return warnField("customerValue", "Enter the customer change order value first.");
-  const amount = num(record.customerValue);
-  if (amount > maxDOALimit) return warnField("customerValue", "Confirm higher approval authority before routing this change to the Customer.");
-  const approver = amount > pmLimit ? record.doaApprover : "";
-  if (amount > pmLimit && !eligibleApprovers(amount).includes(approver)) {
-    return warnField("doaApprover", "Select an applicable DOA approver with authority for this value.");
+function packageAction(record, additional, email) {
+  if (record.status !== "Record" || !validInputs()) return;
+  if (additional && (!record.pmApproved || !needsAdditionalApproval(record) ||
+      !eligibleApprovers(record.customerValue).includes(record.doaApprover))) return;
+  if (email) {
+    window.location.href = packageEmail(record, additional);
+    return;
   }
+  const dialog = main.querySelector("#response-dialog");
+  const role = additional ? record.doaApprover : pmRole;
+  dialog.innerHTML = '<form id="package-response-form">' +
+    '<h2 id="response-title">' + escapeHTML(role) + ' response</h2>' +
+    '<p class="small">' + escapeHTML(reference(record)) + ' · ' + dollars(record.customerValue) + '</p>' +
+    field("", "Response", { name: "decision", type: "select", required: true,
+      choices: ["Approved", "Changes requested", "Declined"] }) +
+    field("", "Response date", { name: "date", type: "date", required: true, value: today() }) +
+    (additional ? field("", "Approval evidence", { name: "evidence", type: "select",
+      choices: ["Signature", "Eligible email to PM"] }) : "") +
+    actions(button("Cancel", "cancel-response"), '<button class="button primary">Save response</button>') + '</form>';
+  const form = dialog.querySelector("form");
+  form.elements.date.max = today();
+  if (additional) {
+    form.elements.date.min = record.pmApproved;
+    const evidence = form.elements.evidence;
+    evidence.closest("label").hidden = true;
+    form.elements.decision.onchange = () => {
+      evidence.required = form.elements.decision.value === "Approved";
+      evidence.closest("label").hidden = !evidence.required;
+    };
+  }
+  dialog.onclose = () => dialog.replaceChildren();
+  dialog.showModal();
+}
+
+function recordPackageResponse(record, form) {
+  const {decision, date, evidence} = Object.fromEntries(new FormData(form));
+  const additional = Boolean(form.elements.evidence);
+  const approver = additional ? record.doaApprover : "";
+  const role = approver || pmRole;
+  if (decision !== "Approved") {
+    log(record, role + " response on " + date + ": " + decision + ".", "Record");
+    persist("Response recorded. Approval is still pending.");
+    render();
+    return;
+  }
+  const amount = num(record.customerValue);
   const needsCommercials = amount > commercialsReviewThreshold;
-  if (!clean(state.setup.contact)) return notify("Enter the customer point of contact in Setup.", true);
-  record.pmPackage = true;
-  record.pmApproved = today();
-  finishTask(record, "estimate");
-  log(record, "PM approved the priced change and customer package.");
+  if ((additional || amount <= pmLimit) && !clean(state.setup.contact)) {
+    form.closest("dialog").close();
+    return notify("Enter the customer point of contact in Setup.", true);
+  }
+  if (additional) {
+    record.internalDate = date;
+    record.internalEvidence = evidence;
+    log(record, role + " approved " + dollars(amount) + " on " + date + " (" + evidence + ").", "Record");
+  } else {
+    record.pmPackage = true;
+    record.pmApproved = date;
+    finishTask(record, "estimate");
+    log(record, "PM approved the priced change and customer package for " + dollars(amount) + " on " + date + ".", "Record");
+    task(record, "customer", "Complete internal approvals, then route the package to the Customer", "PCM");
+    if (amount > pmLimit) {
+      persist("PM approval recorded. Additional approval is required.");
+      render();
+      return;
+    }
+  }
   record.approvalRoute = approvalSteps(approver, needsCommercials);
   record.doaApprovalRequired = Boolean(approver);
   record.commercialsReviewRequired = needsCommercials;
-  task(record, "customer", "Complete internal approvals, then route the package to the Customer", "PCM");
   transition(record, "Submit", "Customer approval workflow recorded in My Work.");
 }
 
@@ -2150,11 +2289,7 @@ function handleRecordAction(action) {
       const total = estimateTotal(record);
       if (action === "email-controls-approval") {
         if (!main.querySelector('[data-action="email-controls-approval"]:enabled')) return;
-        const email = clean(state.setup.pmEmail);
-        const recipient = /^[^@\s,;]+@[^@\s,;]+$/.test(email) ? email : "";
-        const draft = budgetEmailDraft(record, total, true);
-        window.location.href = "mailto:" + encodeURIComponent(recipient).replace("%40", "@") +
-          "?subject=" + encodeURIComponent(draft.subject) + "&body=" + encodeURIComponent(draft.body);
+        window.location.href = emailDraft(budgetEmailDraft(record, total, true), state.setup.pmEmail);
         return;
       }
       record.approvedRates = revisionRates();
@@ -2204,7 +2339,6 @@ function handleRecordAction(action) {
       return;
     }
     case "summary": downloadSummary(record); return;
-    case "start-approval": startApproval(record); return;
     case "monitor-co": startMonitor(record); return;
     case "budget-breakdown":
       if (!validInputs()) return;
@@ -2253,6 +2387,9 @@ document.addEventListener("click", event => {
   const { action, value } = target.dataset;
   switch (action) {
     case "nav": view = value; render(true); break;
+    case "email-package":
+    case "package-response": packageAction(rec(), value === "DOA approver", action === "email-package"); break;
+    case "cancel-response": main.querySelector("#response-dialog").close(); break;
     case "edit-rfi":
       selectedRfi = value === "" ? null : Number(value);
       view = "rfi-edit";
@@ -2351,7 +2488,8 @@ document.addEventListener("click", event => {
       break;
     }
     case "add-row": case "remove-row": changeRow(action, value); break;
-    case "download": downloadFile(...value.split(":")); break;
+    case "view-document":
+    case "download": downloadFile(...value.split(":"), action === "view-document"); break;
     case "remove-file": {
       const [path, index] = value.split(":");
       if (lockedPCOField(path)) break;
@@ -2374,6 +2512,11 @@ document.addEventListener("click", event => {
 });
 
 main.addEventListener("submit", event => {
+  if (event.target.id === "package-response-form") {
+    event.preventDefault();
+    recordPackageResponse(rec(), event.target);
+    return;
+  }
   if (event.target.id === "rfi-form") {
     event.preventDefault();
     const values = new FormData(event.target);
@@ -2454,7 +2597,6 @@ main.addEventListener("input", ({ target }) => {
   if ((path.includes(".pricing.") || path.includes(".schedule.rows.")) && !pricingBefore.has(target)) {
     pricingBefore.set(target, { ...read(path.slice(0, path.lastIndexOf("."))) });
   }
-  const previousApprover = path.endsWith(".customerValue") ? eligibleApprovers(read(path))[0] : undefined;
   if (value && (path.endsWith(".clientLog.sentDate") || path.endsWith(".clientLog.approvalDate") ||
       path.endsWith(".clientLog.preliminaryDate") || (path.endsWith(".clientLog.status") && clientStatuses.slice(0, 3).includes(value)))) {
     const pending = pendingCustomerApproval(rec());
@@ -2471,13 +2613,9 @@ main.addEventListener("input", ({ target }) => {
       input.disabled = Boolean(pending);
     }
   }
-  if (path.endsWith(".customerValue")) {
-    const base = path.slice(0, -".customerValue".length);
-    const choices = eligibleApprovers(value);
-    if (previousApprover !== choices[0] || !choices.includes(read(base).doaApprover)) {
-      write(base + ".doaApprover", choices[0] || "");
-    }
-    main.querySelector('[data-bind="' + base + '.doaApprover"]').closest("label").outerHTML = approverField(read(base), base);
+  if (path.endsWith(".doaApprover")) {
+    const enabled = rec().pmApproved && eligibleApprovers(rec().customerValue).includes(value);
+    for (const button of main.querySelectorAll('#package-approvals button[data-value="DOA approver"]')) button.disabled = !enabled;
   }
   if (path.endsWith(".pcoCategory") && !lockedPCOField(path)) {
     const base = path.slice(0, -".pcoCategory".length);

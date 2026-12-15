@@ -104,6 +104,11 @@ textarea { min-height: 78px; resize: vertical; }
 .review-approval .pm-actions { width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
 .pm-actions .button { width: 100%; justify-content: center; text-align: center; }
 .open-change .pm-actions { width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 10px; }
+#package-approvals .pm-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
+.request-values .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.request-review { margin-top: 16px; }
+.request-review h2, .request-review summary { margin-bottom: 8px; }
+.request-review .files .text { white-space: normal; text-align: left; }
 .button:hover { background: var(--soft); }
 .button[aria-disabled="true"] { cursor: default; opacity: .55; }
 #tax-rate-lookup-hint { margin-top: 6px; }
@@ -344,6 +349,6 @@ details p { margin-top: 7px; }
 @media (max-width: 350px) {
   .fields, .filter-bar { grid-template-columns: minmax(0, 1fr); }
 }
-#log-notes-dialog { width: min(440px, calc(100% - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--white); }
-#log-notes-dialog::backdrop { background: #132f3c66; }
-#log-notes-dialog .field { margin-top: 12px; }
+:is(#log-notes-dialog, #response-dialog) { width: min(440px, calc(100% - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--white); }
+:is(#log-notes-dialog, #response-dialog)::backdrop { background: #132f3c66; }
+:is(#log-notes-dialog, #response-dialog) .field { margin-top: 12px; }
