@@ -328,6 +328,20 @@ const approvalBands = [
 const pmLimit = approvalBands[0].limit;
 const commercialsReviewThreshold = approvalBands.find(band => band.roles.includes(commercialsVP)).limit;
 const maxDOALimit = approvalBands.at(-1).limit;
+function eligibleApprovers(value) {
+  if (!clean(value)) return [];
+  const amount = Math.abs(num(value));
+  if (amount <= pmLimit) return approvalBands[0].roles;
+  return approvalBands.filter(band => band.limit >= amount).flatMap(band => band.roles);
+}
+
+function approverField(record, path) {
+  const choices = eligibleApprovers(record.customerValue);
+  return field(path + ".doaApprover", "Applicable DOA approver", {
+    type: "select", choices, disabled: choices.length < 2,
+    emptyLabel: choices.length ? "Select" : clean(record.customerValue) ? "Higher authority required" : "Enter the change order value"
+  });
+}
 const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 function approvalSteps(approver = "", needsCommercials = false) {
@@ -1017,6 +1031,8 @@ function defaultCustomerValue(record) {
   if (!clean(record.customerValue) && (record.estimatedBudget ?? estimateBreakdown(record)).length) {
     record.customerValue = estimateTotal(record);
   }
+  const choices = eligibleApprovers(record.customerValue);
+  if (!choices.includes(record.doaApprover)) record.doaApprover = choices[0] || "";
 }
 
 function reviewRows(rows, columns, group, rates) {
@@ -1393,15 +1409,15 @@ function recordStage(record, path) {
   return '<div class="open-change">' + columns(card("Change order details", "", fields(
     field(path + ".customerNumber", "Customer change number"), field("", "Assigned phase codes", { value: phaseCodes(record), readonly: true }),
     field("", "Established budget (USD)", { value: dollars(established(record)), readonly: true }),
-    field(path + ".customerValue", "Customer change order value (USD)", { ...currency, required: true }),
+    field(path + ".customerValue", "Change Order Value (USD)", { ...currency, required: true }),
     field("", "Schedule estimate", { value: scheduleSummary(record), type: "textarea", wide: true, readonly: true }),
     field("", "Scope of work", { value: (record.estimateScope ?? record.scope), type: "textarea", wide: true, readonly: true })
   )), card("Customer package", "", details([["CO summary sheet", reference(record)], ["Supporting files", supportingFiles(record).map(file => file.name).join(", ")],
     ["Customer form", form?.name || "Set up a form if the contract requires one"]]) +
     '<div class="actions start">' + button("Download CO summary", "summary") +
       button("Get customer form", "download", { value: "setup.customerForm:0", disabled: !form }) + '</div>' +
-    '<hr class="divider">' + field(path + ".doaApprover", "Applicable DOA approver", { type: "select", choices: approvalBands.slice(1).flatMap(band => band.roles) }) +
-    '<p class="hint">Select an applicable approver for customer changes over $150,000. See the DOA tab for limits.</p>' +
+    '<hr class="divider">' + approverField(record, path) +
+    '<p class="hint">The change order value sets the default approver. Confirm the role for your division using the DOA tab.</p>' +
     check(path + ".pmPackage", "PM approved the priced change and customer package") +
     actions(primary("Start approval workflow", "start-approval")))) + '</div>';
 }
@@ -2014,7 +2030,7 @@ function startApproval(record) {
   const amount = num(record.customerValue);
   if (amount > maxDOALimit) return warnField("customerValue", "Confirm higher approval authority before routing this change to the Customer.");
   const approver = amount > pmLimit ? record.doaApprover : "";
-  if (amount > pmLimit && !approvalBands.some(band => band.limit >= amount && band.roles.includes(approver))) {
+  if (amount > pmLimit && !eligibleApprovers(amount).includes(approver)) {
     return warnField("doaApprover", "Select an applicable DOA approver with authority for this value.");
   }
   const needsCommercials = amount > commercialsReviewThreshold;
@@ -2414,7 +2430,16 @@ main.addEventListener("input", ({ target }) => {
   if ((path.includes(".pricing.") || path.includes(".schedule.rows.")) && !pricingBefore.has(target)) {
     pricingBefore.set(target, { ...read(path.slice(0, path.lastIndexOf("."))) });
   }
+  const previousApprover = path.endsWith(".customerValue") ? eligibleApprovers(read(path))[0] : undefined;
   write(path, value);
+  if (path.endsWith(".customerValue")) {
+    const base = path.slice(0, -".customerValue".length);
+    const choices = eligibleApprovers(value);
+    if (previousApprover !== choices[0] || !choices.includes(read(base).doaApprover)) {
+      write(base + ".doaApprover", choices[0] || "");
+    }
+    main.querySelector('[data-bind="' + base + '.doaApprover"]').closest("label").outerHTML = approverField(read(base), base);
+  }
   if (path.endsWith(".pcoCategory") && !lockedPCOField(path)) {
     const base = path.slice(0, -".pcoCategory".length);
     write(base + ".pcoSubcategory", "");
