@@ -24,14 +24,17 @@
 <path d="M786 500H857" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M600 586V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <text x="615" y="638" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">One or more versions</text>
-<path d="M479 320V370H20V636H191V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M479 176V155H20V636H191V684" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
+<path d="M190 320V370H476V422" fill="none" stroke="#116b75" stroke-width="2.4" stroke-dasharray="7 5" stroke-linejoin="round" marker-end="url(#tip)" />
+<text x="332" y="361" text-anchor="middle" font-size="15" font-weight="700" fill="#116b75">Change source</text>
 <text x="57" y="626" text-anchor="start" font-size="15" font-weight="700" fill="#116b75">Project files</text>
 <path d="M414 766H343" fill="none" stroke="#116b75" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#tip)" />
 <path d="M786 766H857" fill="none" stroke="#975717" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#view)" />
 <g><rect x="40" y="176" width="302" height="144" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
 <text x="58" y="208" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">RFI</text>
-<text x="58" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">A project can have many RFIs.</text>
-<text x="58" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Each has its own status.</text>
+<text x="58" y="236" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Enter the RFI number as the PCO’s</text>
+<text x="58" y="258" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">change source. The CO retains</text>
+<text x="58" y="280" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">that reference after approval.</text>
 <text x="58" y="302" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">Project link  ·  projectID</text>
 </g>
 <g><rect x="414" y="176" width="372" height="144" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
@@ -55,7 +58,7 @@
 <text x="58" y="568" text-anchor="start" font-size="14" font-weight="700" fill="#10304a">Change link  ·  orderID</text>
 </g>
 <g><rect x="414" y="424" width="372" height="162" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
-<text x="432" y="456" text-anchor="start" font-size="21" font-weight="700" fill="#116b75">ChangeOrder</text>
+<text x="432" y="456" text-anchor="start" font-size="21" font-weight="700" fill="#116b75">ChangeOrder (PCO / CO)</text>
 <text x="432" y="484" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">One record follows a PCO through its</text>
 <text x="432" y="506" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">conversion to a CO. Each change links</text>
 <text x="432" y="528" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">to zero or one customer number.</text>
