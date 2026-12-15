@@ -1390,7 +1390,7 @@ function budgetEmailLink(draft) {
 function budgetStage(record, path) {
   const delta = budgetAdjustment(record);
   const unchanged = delta === 0;
-  const send = actions(primary("Send for PM approval", "record-co"));
+  const phaseCodeAction = actions(primary("Enter Phase Code", "record-co"));
   const budget = card("Phase-code budget", record.revision ? controlsRequest(record) : "",
     table(["Phase code", "Budget item", delta == null ? "Requested ($)" : "Prior budget ($)", ...(record.revision ? ["Established ($)"] : [])],
     (record.budget || []).map((row, index) => [
@@ -1399,12 +1399,12 @@ function budgetStage(record, path) {
       ...(record.revision ? [control(path + ".budget." + index + ".established", "Established budget " + (index + 1),
         { ...currency, required: true, readonly: unchanged })] : [])
     ])) +
-    (record.revision ? '<hr class="divider">' + details([["Schedule", scheduleSummary(record)]]) : send));
+    (record.revision ? '<hr class="divider">' + details([["Schedule", scheduleSummary(record)]]) : phaseCodeAction));
   const confirmation = record.revision ? card("Project Controls confirmation", "",
     check(path + ".budgetConfirmed", "Project Controls acknowledged Rev " + record.coRevision +
       (unchanged ? " with no budget adjustment" : " and confirmed the revised budget")) +
     check(path + ".scheduleConfirmed", "Project Controls confirmed applicable schedule updates or no update was needed") +
-    send) : "";
+    phaseCodeAction) : "";
   return '<div class="open-change">' + columns(budget + confirmation, estimateSummary(record, record.estimatedBudget)) + '</div>';
 }
 
@@ -2200,7 +2200,7 @@ function handleRecordAction(action) {
         dollars(established(record)) + ".", "Revision");
       finishTask(record, phaseCodeTask);
       task(record, "estimate", "Approve priced change and customer package", "Project Manager");
-      transition(record, "Record", "Project Controls confirmed the phase codes and budget. The change is ready for PM approval.");
+      transition(record, "Record", "Project Controls confirmed the phase codes and budget.");
       return;
     }
     case "summary": downloadSummary(record); return;
