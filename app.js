@@ -1308,13 +1308,16 @@ function estimateDetails(record) {
     reviewCard("Schedule", "Extensions in calendar days", reviewRows(scheduleRows(record), scheduleColumns)) + '</div></details>';
 }
 
-function estimateTotals(record, breakdown = record.estimatedBudget ?? estimateBreakdown(record)) {
+function totalProjectExtension(record) {
   const extensions = scheduleRows(record).filter(row => clean(row.project) !== "");
   const days = extensions.reduce((sum, row) => sum + num(row.project), 0);
-  const extension = extensions.length ? days + (days === 1 ? " calendar day" : " calendar days") : "—";
+  return extensions.length ? days + (days === 1 ? " calendar day" : " calendar days") : "—";
+}
+
+function estimateTotals(record, breakdown = record.estimatedBudget ?? estimateBreakdown(record)) {
   return table(["Cost category", "Estimated cost ($)"],
     breakdown.map(row => [escapeHTML(row.scope), dollars(row.requested)]), totalRow("Estimate total", estimateTotal(record), 1) +
-    '<tr><td>Total project extension</td><td class="money">' + extension + '</td></tr>');
+    '<tr><td>Total project extension</td><td class="money">' + totalProjectExtension(record) + '</td></tr>');
 }
 
 function estimateSummary(record, breakdown, panel = card) {
@@ -1496,6 +1499,7 @@ function requestDetails(record, path, readOnly) {
     details([["Description of work", record.estimateScope ?? record.scope]]) +
     field("", "Total man-hours", { value: hours.toLocaleString("en-US", { minimumFractionDigits: 2 }), readonly: true }) +
     requestCostSummary(record, costs) +
+    field("", "Total Project Extension", { value: totalProjectExtension(record), readonly: true }) +
     (record.revision ? '<details open><summary>Revision changes</summary>' + details(revisionFacts(record), "budget-summary") + '</details>' : "") +
     '<details><summary>Estimate details</summary>' + details([["PM estimate approval", record.controlsApproval?.date]]) +
       estimateTotals(record) + lines + '</details>' +
