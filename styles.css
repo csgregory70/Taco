@@ -170,6 +170,16 @@ tfoot td { font-weight: 750; background: var(--soft); }
 .data-list div:last-child { padding-bottom: 0; border: 0; }
 .data-list dt { color: var(--muted); font-size: .8rem; }
 .data-list dd { margin: 3px 0 0; font-weight: 650; overflow-wrap: anywhere; white-space: pre-wrap; }
+.budget-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 20px; }
+.budget-summary div { padding-bottom: 6px; }
+@media (min-width: 701px) {
+  .budget-summary div:nth-last-child(-n+3) { border: 0; padding-bottom: 0; }
+}
+@media (min-width: 481px) and (max-width: 700px) {
+  .budget-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .budget-summary div:nth-last-child(-n+2) { border: 0; padding-bottom: 0; }
+}
+@media (max-width: 480px) { .budget-summary { grid-template-columns: 1fr; } }
 .pco-review .data-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 16px; }
 .pco-review .data-list div { padding-bottom: 5px; }
 .pco-review .data-list div:nth-child(4) { grid-column: 1 / -1; }

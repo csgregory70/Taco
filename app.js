@@ -121,7 +121,7 @@ const badge = (label, tone = "") => '<span class="badge ' + tone + '">' + escape
 const statusBadge = status => badge(status, status === "Closed" ? "green" : status === "Open" ? "neutral" : "");
 const columns = (left, right) => '<div class="split"><div>' + left + "</div><div>" + right + "</div></div>";
 const fields = (...items) => '<div class="fields">' + items.join("") + "</div>";
-const details = pairs => '<dl class="data-list">' + pairs.map(([label, value]) => "<div><dt>" + escapeHTML(label) + "</dt><dd>" + escapeHTML(value === "" || value == null ? "Pending" : value) + "</dd></div>").join("") + "</dl>";
+const details = (pairs, className = "") => '<dl class="data-list' + (className ? " " + className : "") + '">' + pairs.map(([label, value]) => "<div><dt>" + escapeHTML(label) + "</dt><dd>" + escapeHTML(value === "" || value == null ? "Pending" : value) + "</dd></div>").join("") + "</dl>";
 
 function heading(section, title, sub = "", action = "") {
   const logPage = section === "CO Log" ? "register" : section === "RFI Log" ? "rfi" : "";
@@ -1468,7 +1468,7 @@ function renderCO(record, path) {
     ["PCO predecessor", "PCO-" + record.id + " Rev " + record.pcoRevision], ["Current status", record.status],
     ["Phase codes", phaseCodes(record)], ["Priced estimate", dollars(estimateTotal(record))],
     ["Established budget", dollars(established(record))], ["Customer authorization date", record.customerDate]
-  ])) : phaseRenderers[record.status](record, path);
+  ], stage === "Budget" ? "budget-summary" : "")) : phaseRenderers[record.status](record, path);
   if (!pricing && !history && !["Closed", "Estimate"].includes(record.status)) {
     body += actions(button("Save changes", "save-record"));
   }
