@@ -58,10 +58,10 @@ const server = createServer(async (req,res) => {
     if (req.url !== "/api/workspace") reject(404,"Not found.");
     if (req.method === "GET") return res.end(JSON.stringify(workspace.load()));
     if (req.method !== "PUT" || req.headers.origin !== origin || req.headers["content-type"] !== "application/json") reject(403,"Local access only.");
-    const {state,generation,reset} = JSON.parse(await input(req));
+    const {state,generation} = JSON.parse(await input(req));
     if (!Number.isSafeInteger(generation) || !state?.setup || !state.draft ||
         !["records","rfis","tasks"].every(key=>Array.isArray(state[key]))) reject(400,"Invalid workspace.");
-    res.end(JSON.stringify(workspace.save(state,generation,reset === true)));
+    res.end(JSON.stringify(workspace.save(state,generation)));
   } catch(error) {
     if (!error.status) console.error(error.message);
     res.statusCode = error.status || 500;
@@ -81,16 +81,42 @@ function fileLaunchURL(target) {
   setTimeout(() => unlink(path, () => {}), 10000);
   return pathToFileURL(path).href;
 }
+function launch(url) {
+  spawn("rundll32.exe",["url.dll,FileProtocolHandler",url],{windowsHide:true,stdio:"ignore"}).unref();
+}
+function clearData(local) {
+  // Only the local command can reset SQLite, including when Taco is already running.
+  const db = workspace || openWorkspace(join(folder,"workspace.sqlite"));
+  try {
+    db.save({setup:{},draft:{},records:[],tasks:[],rfis:[]},db.generation(),true);
+  } finally {
+    if (!workspace) db.close();
+  }
+
+  // A saved link must never be able to erase a later browser session.
+  const key = randomBytes(32).toString("hex");
+  const once = createServer((req,res) => {
+    if (req.method !== "GET" || req.headers.origin !== "null" ||
+        req.headers.host !== "127.0.0.1:" + once.address()?.port || req.url !== "/" + key) {
+      res.writeHead(403).end();
+      return;
+    }
+    once.close();
+    res.writeHead(200,{"Access-Control-Allow-Origin":"null","Cache-Control":"no-store",Connection:"close"}).end(origin);
+  });
+  once.listen(0,"127.0.0.1",()=>{
+    local.hash = "clear-browser=" + once.address().port + "-" + key;
+    launch(fileLaunchURL(local));
+    setTimeout(()=>once.close(),60000).unref();
+  });
+}
 function openBrowser(start) {
   if (start !== null && !/^[a-f0-9]{64}$/.test(start)) throw new Error("Invalid local server.");
-  const clear = process.argv.includes("--clear");
-  let url = origin;
-  if (clear || start) {
-    const local = new URL("index.html",import.meta.url);
-    local.hash = clear ? "clear-taco=" + port : "start-sqlite=" + start + "-" + port;
-    url = fileLaunchURL(local);
-  }
-  spawn("rundll32.exe",["url.dll,FileProtocolHandler",url],{windowsHide:true,stdio:"ignore"}).unref();
+  const local = new URL("index.html",import.meta.url);
+  if (process.argv.includes("--clear")) return clearData(local);
+  if (!start) return launch(origin);
+  local.hash = "start-sqlite=" + start + "-" + port;
+  launch(fileLaunchURL(local));
 }
 server.on("error",async error => {
   if (error.code === "EADDRINUSE" && process.argv.includes("--open")) {

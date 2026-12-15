@@ -2,6 +2,7 @@
 
 const workspace = (() => {
   const sql = document.documentElement.hasAttribute("data-sqlite");
+  const tabs = sql ? new BroadcastChannel("taco-workspace") : null;
   const status = document.querySelector(".workspace-status");
   const headers = { "X-Taco": "workspace", "Content-Type": "application/json" };
   let version = 0, projection = new Map(), dirty = false, saving = false, failed = false;
@@ -15,6 +16,15 @@ const workspace = (() => {
 
   async function load() {
     if (!sql) {
+      const clear = location.protocol === "file:" && location.hash.match(/^#clear-browser=(\d{1,5})-([a-f0-9]{64})$/);
+      if (clear) {
+        const response = await fetch("http://127.0.0.1:" + clear[1] + "/" + clear[2]);
+        const origin = await response.text();
+        if (!response.ok || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin)) throw new Error("Clear request expired.");
+        localStorage.removeItem(storageKey);
+        location.replace(origin + "/#cleared");
+        return null;
+      }
       const data = localStorage.getItem(storageKey);
       const startup = location.hash.match(/^#start-sqlite=([a-f0-9]{64})(?:-(\d{1,5}))?$/);
       if (location.protocol === "file:" && startup) {
@@ -53,12 +63,17 @@ const workspace = (() => {
     if (!response.ok) throw new Error("Unable to load the SQLite workspace.");
     const result = await response.json();
     accept(result);
+    if (location.hash === "#cleared") {
+      history.replaceState(null,"",location.pathname);
+      tabs.postMessage(version);
+      notify("Taco data cleared.");
+    }
     return result.state || fresh();
   }
 
-  async function send(data, reset = false) {
+  async function send(data) {
     const response = await fetch("/api/workspace", {
-      method: "PUT", headers, body: JSON.stringify({state:data,generation:version,reset})
+      method: "PUT", headers, body: JSON.stringify({state:data,generation:version})
     });
     const result = await response.json();
     if (!response.ok) throw Object.assign(new Error(result.error || "Save failed."), {status:response.status});
@@ -106,11 +121,12 @@ const workspace = (() => {
     return true;
   }
 
-  async function clear(empty) {
-    if (!sql) return localStorage.removeItem(storageKey);
-    if (dirty || saving || failed) throw new Error("Resolve pending changes before clearing the database.");
-    await send(empty,true);
-  }
+  tabs?.addEventListener("message", event => {
+    if (event.data > version && !dirty && !saving) location.reload();
+  });
+  window.addEventListener("storage", event => {
+    if (!sql && event.key === storageKey && event.newValue === null) location.reload();
+  });
 
   window.addEventListener("beforeunload", event => {
     if (!dirty && !saving) return;
@@ -118,5 +134,5 @@ const workspace = (() => {
     event.returnValue = true;
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && dirty) flush(); });
-  return {load,save,clear,sql,logRow:id=>dirty || saving ? undefined : projection.get(id)};
+  return {load,save,sql,logRow:id=>dirty || saving ? undefined : projection.get(id)};
 })();

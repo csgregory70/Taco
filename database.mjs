@@ -136,6 +136,7 @@ export function openWorkspace(filename) {
   const generation = () => query("SELECT generation FROM Project").get()?.generation ?? 0;
   const fingerprint = value => createHash("sha256").update(json(value)).digest("hex");
   let previous = new Map();
+  let cachedGeneration;
   const insert = (table, ...values) => query("INSERT INTO " + table + " VALUES (" + values.map(() => "?").join(",") + ")").run(...values);
 
   function extractFiles(data, owner, id = null, version = null) {
@@ -226,6 +227,8 @@ export function openWorkspace(filename) {
     db.exec("BEGIN IMMEDIATE");
     try {
       if (generation() !== expected) throw Object.assign(new Error("Another tab saved changes. Reload before editing."),{status:409});
+      // The standalone clear launcher can reset this file from a separate process.
+      if (cachedGeneration !== expected) previous.clear();
       model.normalize(state);
       const next = new Map();
       function changed(key, value) {
@@ -280,6 +283,7 @@ export function openWorkspace(filename) {
       const projection = log();
       db.exec("COMMIT");
       previous = next;
+      cachedGeneration = expected + 1;
       return {generation: expected+1,log:projection};
     } catch (error) {
       db.exec("ROLLBACK");

@@ -344,8 +344,6 @@ details p { margin-top: 7px; }
 @media (max-width: 350px) {
   .fields, .filter-bar { grid-template-columns: minmax(0, 1fr); }
 }
-#reset-data-dialog, #log-notes-dialog { width: min(440px, calc(100% - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--white); }
-#reset-data-dialog::backdrop, #log-notes-dialog::backdrop { background: #132f3c66; }
+#log-notes-dialog { width: min(440px, calc(100% - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--white); }
+#log-notes-dialog::backdrop { background: #132f3c66; }
 #log-notes-dialog .field { margin-top: 12px; }
-#reset-data-dialog p { margin: 12px 0 0; }
-#reset-data-error { color: #8a302d; }

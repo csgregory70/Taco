@@ -2365,12 +2365,6 @@ window.addEventListener("afterprint", () => {
 
 async function initializeWorkspace() {
   try {
-    if (clearTarget) {
-      // A standalone file can access its own browser storage, never the SQLite file.
-      if (!localStorage.getItem(storageKey)) return location.replace(clearTarget);
-      openResetDialog();
-      return;
-    }
     const data = await workspace.load();
     if (!data) return;
     state = data;
@@ -2379,7 +2373,6 @@ async function initializeWorkspace() {
     main.textContent = "Workspace could not open. " + error.message;
     return;
   }
-  if (location.hash === "#reset-data") return openResetDialog();
   const savedTaskCount = state.tasks.length;
   state.records.filter(record => record.status === "Open").forEach(queuePCOApproval);
   state.records.filter(record => record.status === "Estimate").forEach(record => {
@@ -2393,81 +2386,4 @@ async function initializeWorkspace() {
   render();
 }
 
-const clearPort = location.protocol === "file:" && location.hash.match(/^#clear-taco=(\d{1,5})$/)?.[1];
-const clearTarget = clearPort ? "http://127.0.0.1:" + clearPort + "/#reset-data" : "";
-const resetDialog = document.querySelector("#reset-data-dialog");
-const resetWord = document.querySelector("#reset-data-word");
-const resetConfirm = document.querySelector("#reset-data-confirm");
-const resetSkip = document.querySelector("#reset-data-skip");
-let clearing = false;
-function openResetDialog() {
-  if (resetDialog.open) return;
-  const project = [state.setup.projectTitle, state.setup.job && "Job " + state.setup.job].filter(Boolean).join(" · ");
-  document.querySelector("#reset-data-scope").textContent = workspace.sql
-    ? "SQLite workspace.sqlite · " + (project || "No project specified") + " · " + state.records.length + " change records. Reload any other open Taco tabs after clearing."
-    : "This clears only the separate Taco copy in this browser." +
-      (clearTarget ? " The SQLite workspace has its own confirmation next." : "");
-  resetSkip.hidden = !clearTarget;
-  resetConfirm.textContent = workspace.sql ? "Clear all data" : "Clear browser copy";
-  resetWord.value = "";
-  resetConfirm.disabled = true;
-  document.querySelector("#reset-data-error").hidden = true;
-  resetDialog.showModal();
-}
-function showResetDialog() {
-  if (location.hash === "#reset-data") openResetDialog();
-}
-function clearResetLink() {
-  if (clearTarget || location.hash === "#reset-data") {
-    history.replaceState(null, "", location.pathname + location.search);
-    if (clearTarget || !main.hasChildNodes()) location.reload();
-  }
-}
-function resetWorkspace(empty = fresh()) {
-  state = empty;
-  storageUnavailable = false;
-  view = "setup";
-  setupTab = 0;
-  estimateTab = 0;
-  draftStep = 0;
-  selected = null;
-  selectedRfi = null;
-  search = "";
-  filter = "";
-  workSearch = "";
-  workStatus = "";
-  collapsedLogSections.clear();
-  logSort = null;
-  if (resetDialog.open) resetDialog.close();
-  render(true);
-  notify(workspace.sql ? "Local SQLite workspace cleared." : "Change Management data cleared in this browser.");
-}
-resetDialog.addEventListener("close", clearResetLink);
-resetDialog.addEventListener("cancel", event => { if (clearing) event.preventDefault(); });
-resetDialog.querySelector("form").addEventListener("submit", event => { if (clearing) event.preventDefault(); });
-resetSkip.addEventListener("click", () => location.replace(clearTarget));
-resetWord.addEventListener("input", () => { resetConfirm.disabled = clearing || resetWord.value !== "CLEAR"; });
-resetConfirm.addEventListener("click", async () => {
-  if (clearing || resetWord.value !== "CLEAR") return;
-  clearing = true;
-  resetConfirm.disabled = true;
-  const empty = fresh();
-  try {
-    await workspace.clear(empty);
-  } catch (cause) {
-    const error = document.querySelector("#reset-data-error");
-    error.textContent = cause.message;
-    error.hidden = false;
-    clearing = false;
-    resetConfirm.disabled = resetWord.value !== "CLEAR";
-    return;
-  }
-  if (clearTarget) return location.replace(clearTarget);
-  clearing = false;
-  resetWorkspace(empty);
-});
-window.addEventListener("storage", event => {
-  if (!workspace.sql && event.key === storageKey && event.newValue === null) resetWorkspace();
-});
-window.addEventListener("hashchange", showResetDialog);
 initializeWorkspace();
