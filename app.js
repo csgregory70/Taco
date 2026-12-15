@@ -1708,7 +1708,7 @@ function workRows() {
         : workflowTaskKey(task) === controlsHandoffTask
           ? button("Project Controls Submittal", "open-handoff", { className: "compact", value: task.record })
         : task.id === task.record + "-" + phaseCodeTask
-          ? button("Open budget request", "open", { className: "compact", value: task.record })
+          ? button("Enter Phase Code", "open", { className: "compact", value: task.record })
           : button("Mark complete", "complete-task", { className: "compact", value: task.id })
     ]));
 }
