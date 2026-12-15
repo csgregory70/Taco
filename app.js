@@ -13,7 +13,6 @@ const budgetApprovalTask = "approve-budget";
 const controlsHandoffTask = "submit-to-controls";
 const phaseCodeTask = "budget";
 const doaTask = "doa";
-const higherDOARole = "Higher DOA approver";
 const pmRole = "Project Manager";
 const fresh = () => ({ setup: TacoModel.projectSetup(), records: [], rfis: [], tasks: [], draft: {} });
 const projectLabel = (separator = " / ") => [
@@ -325,11 +324,13 @@ const approvalBands = [
   { limit: 1000000, roles: ["Power Senior Director of Project Management", "Division VP of Mechanical Operations"] },
   { limit: 1500000, roles: ["Division SVP of Mechanical, Power & Water", "Division VP of Civil", "Division VP of Industrial", commercialsVP] },
   { limit: 3750000, roles: ["Business Unit Senior VP"] },
-  { limit: 5000000, roles: ["Business Unit President"] }
+  { limit: 5000000, roles: ["Business Unit President"] },
+  { limit: 35000000, roles: ["Segment Group President"] },
+  { limit: 50000000, roles: ["Chief Operations Officer"] },
+  { limit: Infinity, roles: ["Chief Executive Officer"] }
 ];
 const pmLimit = approvalBands[0].limit;
 const commercialsReviewThreshold = approvalBands.find(band => band.roles.includes(commercialsVP)).limit;
-const maxDOALimit = approvalBands.at(-1).limit;
 function eligibleApprovers(value) {
   if (!clean(value)) return [];
   const amount = Math.abs(num(value));
@@ -347,9 +348,8 @@ function packageApprovals(record, path) {
   if (Math.abs(num(record.customerValue)) <= pmLimit) return pm;
   const choices = eligibleApprovers(record.customerValue);
   return pm + '<hr class="divider">' + field(path + ".doaApprover", "Additional DOA approver", {
-    type: "select", choices, disabled: choices.length < 2, emptyLabel: choices.length ? "Select" : higherDOARole + " · Pending confirmation"
-  }) + buttons("DOA approver", !record.pmApproved || !choices.includes(record.doaApprover)) + (choices.length ? "" :
-    '<p class="hint">Confirm higher approval authority for changes over ' + wholeDollars.format(maxDOALimit) + '.</p>');
+    type: "select", choices, disabled: choices.length < 2
+  }) + buttons("DOA approver", !record.pmApproved || !choices.includes(record.doaApprover));
 }
 const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
@@ -361,18 +361,17 @@ function approvalSteps(approver = "", needsCommercials = false) {
 function routeFor(value) {
   if (clean(value) === "") return "Pending customer change order value";
   const amount = Math.abs(num(value));
-  if (amount > maxDOALimit) return approvalSteps("Confirm higher approval authority", true);
-  return approvalSteps(amount > pmLimit ? "Applicable approver with sufficient authority" : "", amount > commercialsReviewThreshold);
+  return approvalSteps(amount > pmLimit ? eligibleApprovers(amount)[0] : "", amount > commercialsReviewThreshold);
 }
 
 function doaGuidance() {
   const rows = approvalBands.map(({ limit, roles }, index) => {
-    const range = index ? "Over " + wholeDollars.format(approvalBands[index - 1].limit) + " through " + wholeDollars.format(limit) : "Up to " + wholeDollars.format(limit);
+    const range = index ? "Over " + wholeDollars.format(approvalBands[index - 1].limit) +
+      (Number.isFinite(limit) ? " through " + wholeDollars.format(limit) : "") : "Up to " + wholeDollars.format(limit);
     const namedApprover = index && roles.length === 1 ? roles[0] : index ? "Applicable approver" : "";
     return [escapeHTML(range), roles.map(escapeHTML).join("<br>"), escapeHTML(approvalSteps(namedApprover, limit > commercialsReviewThreshold))];
   });
-  rows.push(["Over " + wholeDollars.format(maxDOALimit), "Confirm higher approval authority", escapeHTML(approvalSteps("Confirmed higher approver", true))]);
-  return card("Customer change order approval workflows", "PES Delegation of Authority · 000-LT-000-0002 · Rev. 1 · May 1, 2026 · page 1",
+  return card("Customer change order approval workflows", "PES Delegation of Authority · 000-LT-000-0002 · Rev. 1 · May 1, 2026 · pages 1–4",
     table(["Customer change order value", "Roles at this approval limit", "Approval workflow"], rows) +
     '<div class="stack"><p class="small">The PCM prepares the package. The Project Manager approves every change. Above ' + wholeDollars.format(pmLimit) + ', obtain one additional approval from an authorized role for your division before sending to the customer.</p>' +
     '<p class="small"><strong>Footnote E.</strong> Every change order over $1.5 million requires review and signature by the ' + escapeHTML(commercialsVP) + '.</p>' +
@@ -1809,7 +1808,7 @@ function workRows() {
         : workflowTaskKey(task) === controlsHandoffTask
           ? button("Project Controls Submittal", "open-handoff", { className: "compact", value: task.record })
         : workflowTaskKey(task) === doaTask
-          ? button(task.owner === higherDOARole ? "Pending confirmation" : "DOA approval", "open", { className: "compact", value: task.record })
+          ? button("DOA approval", "open", { className: "compact", value: task.record })
         : workflowTaskKey(task) === "estimate" && recordsById.get(task.record)?.status === "Record"
           ? button("Record response", "open", { className: "compact", value: task.record })
         : task.id === task.record + "-" + phaseCodeTask
@@ -1928,7 +1927,7 @@ function queueControlsHandoff(record) {
 
 function queueDOAApproval(record) {
   const choices = eligibleApprovers(record.customerValue);
-  const owner = choices.includes(record.doaApprover) ? record.doaApprover : choices.length ? "DOA approver" : higherDOARole;
+  const owner = choices.includes(record.doaApprover) ? record.doaApprover : "DOA approver";
   const label = "DOA review and approval";
   const id = record.id + "-" + doaTask;
   // Older records assigned customer routing immediately after PM approval.
