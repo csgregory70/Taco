@@ -337,7 +337,8 @@ function eligibleApprovers(value) {
 
 function approverField(record, path) {
   const choices = eligibleApprovers(record.customerValue);
-  return field(path + ".doaApprover", "Applicable DOA approver", {
+  const additional = Math.abs(num(record.customerValue)) > pmLimit;
+  return field(path + ".doaApprover", additional ? "Additional DOA approver" : "DOA approver", {
     type: "select", choices, disabled: choices.length < 2,
     emptyLabel: choices.length ? "Select" : clean(record.customerValue) ? "Higher authority required" : "Enter the change order value"
   });
@@ -365,7 +366,7 @@ function doaGuidance() {
   rows.push(["Over " + wholeDollars.format(maxDOALimit), "Confirm higher approval authority", escapeHTML(approvalSteps("Confirmed higher approver", true))]);
   return card("Customer change order approval workflows", "PES Delegation of Authority · 000-LT-000-0002 · Rev. 1 · May 1, 2026 · page 1",
     table(["Customer change order value", "Roles at this approval limit", "Approval workflow"], rows) +
-    '<div class="stack"><p class="small">Choose an applicable approver with enough authority for the customer change order value. Obtain all required internal approvals before routing to the Customer.</p>' +
+    '<div class="stack"><p class="small">The PCM prepares the package. The Project Manager approves every change. Above ' + wholeDollars.format(pmLimit) + ', obtain one additional approval from an authorized role for your division before sending to the customer.</p>' +
     '<p class="small"><strong>Footnote E.</strong> Every change order over $1.5 million requires review and signature by the ' + escapeHTML(commercialsVP) + '.</p>' +
     '<p class="small"><strong>Customer point of contact.</strong> ' + escapeHTML(state.setup.contact || "Enter the contact on the Setup Overview.") + "</p></div>");
 }
@@ -1416,27 +1417,52 @@ function recordStage(record, path) {
     ["Customer form", form?.name || "Set up a form if the contract requires one"]]) +
     '<div class="actions start">' + button("Download CO summary", "summary") +
       button("Get customer form", "download", { value: "setup.customerForm:0", disabled: !form }) + '</div>' +
-    '<hr class="divider">' + approverField(record, path) +
-    '<p class="hint">The change order value sets the default approver. Confirm the role for your division using the DOA tab.</p>' +
-    check(path + ".pmPackage", "PM approved the priced change and customer package") +
+    '<hr class="divider">' + check(path + ".pmPackage", "PM approved the priced change and customer package") +
+    approverField(record, path) +
+    '<p class="hint">PM approval is always required. Above ' + wholeDollars.format(pmLimit) + ', confirm the additional approver for your division.</p>' +
     actions(primary("Start approval workflow", "start-approval")))) + '</div>';
 }
 
+function needsAdditionalApproval(record) {
+  return Math.abs(num(record.customerValue)) > pmLimit || record.doaApprovalRequired || record.approvalRoute?.includes("DOA Level");
+}
+
+function pendingCustomerApproval(record) {
+  const shared = TacoModel.shared(state, record);
+  const linked = shared ? state.records.filter(item => TacoModel.shared(state, item) === shared) : [record];
+  for (const item of linked) {
+    if (!item.co || !["Estimate", "Budget", "Record", "Submit"].includes(item.status)) continue;
+    if (!item.pmApproved) return reference(item) + " requires PM approval of the customer package.";
+    if (needsAdditionalApproval(item) && (!item.internalDate || !item.internalEvidence)) {
+      return reference(item) + " requires an additional DOA approval date and evidence.";
+    }
+    if (item.commercialsReviewRequired && (!item.commercialsSignatureDate || !item.commercialsSignature?.length)) {
+      return reference(item) + " requires the Commercials VP review date and signed review.";
+    }
+  }
+  return "";
+}
+
 function submitStage(record, path) {
-  const route = record.approvalRoute || routeFor(estimateTotal(record));
-  const needsInternal = Boolean(record.doaApprovalRequired ?? route.includes("DOA Level"));
+  const route = record.approvalRoute || routeFor(record.customerValue ?? estimateTotal(record));
+  const needsInternal = needsAdditionalApproval(record);
   const needsCommercials = Boolean(record.commercialsReviewRequired);
-  return columns(card("Approval route and evidence", "", details([["Approval route", route], ["Customer point of contact", state.setup.contact]]) +
+  const pending = pendingCustomerApproval(record);
+  const disabled = Boolean(pending);
+  return columns(card("Approval route and evidence", "", details([["Approval route", route], ["PM approval", record.pmApproved], ["Customer point of contact", state.setup.contact]]) +
     '<hr class="divider">' + fields(
-      field(path + ".internalDate", "Internal approval date", { type: "date", required: needsInternal }),
-      field(path + ".internalEvidence", "Internal approval evidence", { type: "select", choices: ["Signature", "Eligible email to PM"], required: needsInternal }),
+      ...(needsInternal ? [
+        field(path + ".internalDate", "Additional DOA approval date", { type: "date", required: true }),
+        field(path + ".internalEvidence", "Additional DOA approval evidence", { type: "select", choices: ["Signature", "Eligible email to PM"], required: true })
+      ] : []),
       ...(needsCommercials ? [field(path + ".commercialsSignatureDate", "Commercials VP review and signature date", { type: "date", required: true, wide: true })] : []),
-      field(path + ".customerDate", "Customer authorization date", { type: "date", required: true }),
-      field(path + ".customerEvidence", "Customer authorization", { type: "select", choices: ["Signed change order", "Written change directive"], required: true })
+      field(path + ".customerDate", "Customer authorization date", { type: "date", required: true, disabled }),
+      field(path + ".customerEvidence", "Customer authorization", { type: "select", choices: ["Signed change order", "Written change directive"], required: true, disabled })
     ) + '<hr class="divider">' + upload(path + ".approvalFiles", "Attach signatures, directive, or eligible email") +
     (needsCommercials ? '<hr class="divider">' + upload(path + ".commercialsSignature", "Attach the Commercials VP's signed review", true) : "") +
     '<p class="hint">Use email for eligible high-level Primoris DOA approvals. Verbal approval does not authorize work.</p>'),
-  card("Release changed work", "", field(path + ".clientLog.sentDate", "Date issued to customer", { type: "date", max: today() }) +
+  card("Release changed work", "", '<p class="hint" id="pending-approval" role="status">' + escapeHTML(pending) + '</p>' +
+    field(path + ".clientLog.sentDate", "Date issued to customer", { type: "date", max: today(), disabled }) +
     '<p class="hint">Recording customer issuance closes the revision window.</p>' +
     check(path + ".paymentCommitment", "Written customer payment commitment is on record") +
     check(path + ".pmRelease", "PM authorized release of the work") + actions(primary("Advance to monitor", "monitor-co"))));
@@ -2047,12 +2073,9 @@ function startApproval(record) {
 
 function startMonitor(record) {
   if (!validInputs()) return;
-  const needsInternal = Boolean(record.doaApprovalRequired ?? record.approvalRoute?.includes("DOA Level"));
-  if (needsInternal && (!record.internalDate || !record.internalEvidence)) return warnField(!record.internalDate ? "internalDate" : "internalEvidence", "Record the applicable internal approval first.");
-  if (record.commercialsReviewRequired && (!record.commercialsSignatureDate || !record.commercialsSignature?.length)) {
-    return warnField(!record.commercialsSignatureDate ? "commercialsSignatureDate" : "commercialsSignature", "Record the Commercials VP review date and attach the signed review.");
-  }
-  if (record.doaApprovalRequired && (record.internalDate > record.customerDate ||
+  const pending = pendingCustomerApproval(record);
+  if (pending) return notify(pending, true);
+  if (needsAdditionalApproval(record) && (record.internalDate > record.customerDate ||
       (record.commercialsReviewRequired && record.commercialsSignatureDate > record.customerDate))) {
     return warnField("customerDate", "Customer authorization must follow the required internal approvals.");
   }
@@ -2431,7 +2454,22 @@ main.addEventListener("input", ({ target }) => {
     pricingBefore.set(target, { ...read(path.slice(0, path.lastIndexOf("."))) });
   }
   const previousApprover = path.endsWith(".customerValue") ? eligibleApprovers(read(path))[0] : undefined;
+  if (value && (path.endsWith(".clientLog.sentDate") || path.endsWith(".clientLog.approvalDate") ||
+      path.endsWith(".clientLog.preliminaryDate") || (path.endsWith(".clientLog.status") && clientStatuses.slice(0, 3).includes(value)))) {
+    const pending = pendingCustomerApproval(rec());
+    if (pending) {
+      target.value = read(path) || "";
+      return warnField(target, pending);
+    }
+  }
   write(path, value);
+  if (path.endsWith(".internalDate") || path.endsWith(".internalEvidence") || path.endsWith(".commercialsSignatureDate")) {
+    const pending = pendingCustomerApproval(rec());
+    main.querySelector("#pending-approval").textContent = pending;
+    for (const input of main.querySelectorAll('[data-bind$=".clientLog.sentDate"], [data-bind$=".customerDate"], [data-bind$=".customerEvidence"]')) {
+      input.disabled = Boolean(pending);
+    }
+  }
   if (path.endsWith(".customerValue")) {
     const base = path.slice(0, -".customerValue".length);
     const choices = eligibleApprovers(value);
