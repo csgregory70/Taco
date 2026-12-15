@@ -1300,7 +1300,7 @@ function budgetStage(record, path) {
 
 function recordStage(record, path) {
   const form = state.setup.customerForm?.[0];
-  return columns(card("Change order details", "", fields(
+  return '<div class="open-change">' + columns(card("Change order details", "", fields(
     field(path + ".customerNumber", "Customer change number"), field("", "Assigned phase codes", { value: phaseCodes(record), readonly: true }),
     field("", "Established budget (USD)", { value: dollars(established(record)), readonly: true }),
     field(path + ".customerValue", "Customer change order value (USD)", { ...currency, required: true }),
@@ -1313,7 +1313,7 @@ function recordStage(record, path) {
     '<hr class="divider">' + field(path + ".doaApprover", "Applicable DOA approver", { type: "select", choices: approvalBands.slice(1).flatMap(band => band.roles) }) +
     '<p class="hint">Select an applicable approver for customer changes over $150,000. See the DOA tab for limits.</p>' +
     check(path + ".pmPackage", "PM approved the priced change and customer package") +
-    actions(primary("Start approval workflow", "start-approval"))));
+    actions(primary("Start approval workflow", "start-approval")))) + '</div>';
 }
 
 function submitStage(record, path) {
