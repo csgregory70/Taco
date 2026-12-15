@@ -146,7 +146,8 @@ td input:disabled, td select:disabled {
   cursor: not-allowed;
 }
 td select[data-bind$=".unit"] { min-width: 135px; }
-td select[data-bind$=".unit"]:has(option[value=""]:checked) {
+td select[data-bind$=".unit"]:has(option[value=""]:checked),
+td select[data-bind$=".tax"]:required:invalid:enabled {
   background: var(--gold-soft);
   border-color: var(--gold);
   color: var(--gold-text);

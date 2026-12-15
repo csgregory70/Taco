@@ -207,6 +207,7 @@ function editTable(path, columns, options = {}) {
       if (pricingSheets[group] === "Equipment" && equipmentPricingFields.includes(key)) {
         settings.disabled = !equipmentUnits.includes(rows[index].unit);
       }
+      if (key === "tax" || key === "unit") settings.required = needsTaxSelection(group, rows[index]);
       return control(path + "." + index + "." + key, caption + " " + (position + 1), settings);
     }),
     ...(calculate ? ['<span class="money" data-line="' + path + "." + index + '">' + dollars(calculate(rows[index])) + "</span>"] : []),
@@ -1018,6 +1019,12 @@ function reviewRows(rows, columns, group, rates) {
 }
 
 const materialSection = row => row.type === "Indirect" ? "Indirect" : "Direct";
+const taxGroups = ["motor", "other", "materials"];
+function needsTaxSelection(group, row) {
+  if (!taxGroups.includes(group)) return false;
+  // A blank material row already has a Direct or Indirect type.
+  return pricingGroups[group][1].some(({ key }) => key !== "type" && key !== "tax" && clean(row[key]) !== "");
+}
 
 function pricingCard(group, path) {
   const [label, columns] = pricingGroups[group];
@@ -1066,6 +1073,20 @@ function missingBudgetRequirements(record, breakdown) {
           missing.push(pricingSheets[group] + " row " + (index + 1) + " Contract " + hours.toUpperCase() + " Rate");
         }
       }
+    }
+  }
+  for (const group of taxGroups) {
+    const [title, columns] = pricingGroups[group];
+    const choices = columns.find(column => column.key === "tax").choices;
+    const positions = new Map();
+    for (const row of record.pricing?.[group] || []) {
+      const section = group === "materials" ? materialSection(row) + " Materials" : title;
+      const position = (positions.get(section) || 0) + 1;
+      positions.set(section, position);
+      if (!needsTaxSelection(group, row)) continue;
+      const label = section + " row " + position;
+      if (group !== "materials" && !equipmentUnits.includes(row.unit)) missing.push(label + " Unit");
+      if (!choices.includes(row.tax)) missing.push(label + " Tax / markup");
     }
   }
   if (!breakdown.length) missing.push("estimated budget");
@@ -1899,6 +1920,12 @@ function updateTotals(path, input) {
         if (rateField) rateField.value = currencyDisplay(row.stRate);
       }
     }
+    if (taxGroups.includes(group)) {
+      const required = needsTaxSelection(group, row);
+      for (const field of input.closest("tr").querySelectorAll('select[data-bind$=".tax"], select[data-bind$=".unit"]')) {
+        field.required = required;
+      }
+    }
     const line = main.querySelector('[data-line="' + keys.slice(0, 5).join(".") + '"]');
     const section = group === "materials" ? materialSection(row) : group;
     const subtotal = main.querySelector('[data-subtotal="' + section + '"]');
@@ -2147,7 +2174,7 @@ function changeRow(action, value) {
   const rows = read(path) || [];
   if (action === "add-row") {
     const group = path.split(".").at(-1);
-    const tax = group === "materials" ? "Sales tax + material markup" : group === "owned" ? "Equipment use tax" : "None";
+    const tax = taxGroups.includes(group) ? "" : group === "owned" ? "Equipment use tax" : "None";
     rows.push(group === "materials" ? { type: argument, tax } : path.endsWith(".schedule.rows") ? {} : { tax });
     write(path, rows);
     logPricingChange(path, "Added", rows.length - 1);
@@ -2175,7 +2202,7 @@ document.addEventListener("click", event => {
       break;
     case "setup-tab": setupTab = Number(value); render(); break;
     case "estimate-tab":
-      if ([pricingSheets.direct, pricingSheets.indirect].includes(estimateTabs[estimateTab]) && !validInputs()) break;
+      if ([pricingSheets.direct, pricingSheets.indirect, pricingSheets.motor, pricingSheets.materials].includes(estimateTabs[estimateTab]) && !validInputs()) break;
       estimateTab = Number(value);
       render();
       break;

@@ -88,7 +88,7 @@ const TacoModel = (() => {
     const tax = row.tax || "";
     if (group === "direct" || group === "indirect") return round(time + num(row.diem));
     if (group === "materials") {
-      const chosen = tax || "Sales tax + material markup";
+      const chosen = row.tax ?? "Sales tax + material markup";
       const percent = (chosen.includes("Sales tax") ? sales : 0) + (chosen.toLowerCase().includes("material markup") ? num(setup.materialMarkup) : 0);
       return round(num(row.qty) * num(row.rate) * (1 + percent / 100));
     }
