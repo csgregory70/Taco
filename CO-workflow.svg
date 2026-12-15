@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1560" viewBox="0 0 1200 1560" role="img" aria-labelledby="title desc"><title id="title">Change order workflow</title><desc id="desc">From a potential change order through PM approval, revisions, Project Controls, issuance and closeout.</desc><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#116b75" d="M0 0 L10 5 L0 10Z"/></marker>
+<marker id="rev" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#975717" d="M0 0 L10 5 L0 10Z"/></marker>
+</defs><rect width="1200" height="1560" fill="#fff"/><g font-family="Arial, sans-serif">
+<rect x="0" y="0" width="1200" height="90" rx="0" fill="#10304a" stroke="none" stroke-width="1.5"/>
+<text x="38" y="55" text-anchor="start" font-size="33" font-weight="700" fill="white">Change order workflow</text>
+<text x="1160" y="52" text-anchor="end" font-size="16" font-weight="700" fill="#b3e3df">TACO   /   CO REVISIONS</text>
+<rect x="102" y="120" width="596" height="96" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="151" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">Setup and CO Log</text>
+<text x="400" y="177" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Set project details. Identify a deviation, select a category</text>
+<text x="400" y="199" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">and create a potential change order (PCO).</text>
+<path d="M698 168 H810" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<rect x="812" y="120" width="350" height="154" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="987" y="157" text-anchor="middle" font-size="18" font-weight="700" fill="#10304a">Optional customer notice</text>
+<text x="987" y="183" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">My Work → Review notice</text>
+<text x="987" y="205" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Draft the email and record it as sent,</text>
+<text x="987" y="227" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">or mark it not required. PM budget</text>
+<text x="987" y="249" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">approval closes any pending notice.</text>
+<path d="M400 216 V248" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="248" width="596" height="81" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="283" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">PM authorizes estimating</text>
+<text x="400" y="309" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">My Work → Review PCO → Record PM approval received</text>
+<path d="M400 329 V364" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="364" width="596" height="94" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="394" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">Build or revise the estimate</text>
+<text x="400" y="420" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Enter the scope, labor, equipment, materials,</text>
+<text x="400" y="442" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">subcontractors and schedule impact.</text>
+<path d="M400 458 V493" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="493" width="596" height="104" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
+<text x="400" y="528" text-anchor="middle" font-size="21" font-weight="700" fill="#116b75">PM reviews and approves the budget</text>
+<text x="400" y="554" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">First approval converts the PCO to CO Rev A.</text>
+<text x="400" y="576" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Each later revision requires fresh PM approval.</text>
+<path d="M400 597 V632" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="632" width="596" height="92" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="661" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">Submit to Project Controls</text>
+<text x="400" y="687" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">PCM sends the approved estimate and records the handoff.</text>
+<text x="400" y="709" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">For a revision, include the reason and budget change.</text>
+<path d="M400 724 V752" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M400 754 L548 813 L400 872 L252 813 Z" fill="#e8f6f4" stroke="#116b75" stroke-width="2"/>
+<text x="400" y="808" text-anchor="middle" font-size="19" font-weight="700" fill="#116b75">Budget action</text>
+<text x="400" y="832" text-anchor="middle" font-size="19" font-weight="700" fill="#116b75">needed?</text>
+<path d="M252 813 H144 V908" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M400 872 V908" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M548 813 H656 V908" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="26" y="908" width="236" height="118" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="144" y="938.5" text-anchor="middle" font-size="18" font-weight="700" fill="#10304a">No budget yet</text>
+<text x="144" y="964.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Establish the full amount</text>
+<text x="144" y="986.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">once and assign the</text>
+<text x="144" y="1008.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">phase code.</text>
+<rect x="282" y="908" width="236" height="118" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="938.5" text-anchor="middle" font-size="18" font-weight="700" fill="#10304a">Amount changed</text>
+<text x="400" y="964.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Apply the increase or</text>
+<text x="400" y="986.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">decrease against the</text>
+<text x="400" y="1008.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">established budget.</text>
+<rect x="538" y="908" width="236" height="118" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="656" y="938.5" text-anchor="middle" font-size="18" font-weight="700" fill="#10304a">No dollar change</text>
+<text x="656" y="964.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Keep the existing</text>
+<text x="656" y="986.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">phase code and budget.</text>
+<text x="656" y="1008.5" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">No adjustment is due.</text>
+<path d="M144 1026 V1046 H656 V1026" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M400 1026 V1068" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="1068" width="596" height="94" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
+<text x="400" y="1098" text-anchor="middle" font-size="21" font-weight="700" fill="#116b75">Project Controls confirms</text>
+<text x="400" y="1124" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Confirm phase codes and the budget. For every revision,</text>
+<text x="400" y="1146" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">acknowledge receipt and confirm any schedule updates.</text>
+<path d="M400 1162 V1197" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="1197" width="596" height="92" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="1226" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">Record the customer package</text>
+<text x="400" y="1252" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Confirm the customer value and obtain PM package approval.</text>
+<text x="400" y="1274" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Route for any required internal approvals.</text>
+<path d="M400 1289 V1324" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="1324" width="596" height="90" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="1352" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">Issue the CO to the customer</text>
+<text x="400" y="1378" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Record issuance. Collect written authorization, evidence,</text>
+<text x="400" y="1400" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">payment commitment and PM release.</text>
+<path d="M400 1414 V1449" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="102" y="1449" width="596" height="86" rx="12" fill="#edf3f8" stroke="#bdd0df" stroke-width="1.5"/>
+<text x="400" y="1486.5" text-anchor="middle" font-size="21" font-weight="700" fill="#10304a">Monitor work and costs</text>
+<text x="400" y="1512.5" text-anchor="middle" font-size="17" font-weight="400" fill="#37526a">Track phase-code allocations, actual charges and progress.</text>
+<path d="M698 1492 H810" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="812" y="1441" width="350" height="101" rx="12" fill="#e8f6f4" stroke="#70bcb5" stroke-width="1.5"/>
+<text x="987" y="1463" text-anchor="middle" font-size="18" font-weight="700" fill="#116b75">Close the CO</text>
+<text x="987" y="1489" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Record completion and final cost.</text>
+<text x="987" y="1511" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Confirm no further charges and</text>
+<text x="987" y="1533" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">finish the My Work follow-ups.</text>
+<rect x="812" y="342" width="350" height="138" rx="12" fill="#fff5e3" stroke="#d6a464" stroke-width="1.5"/>
+<text x="987" y="371" text-anchor="middle" font-size="18" font-weight="700" fill="#975717">Create the next revision</text>
+<text x="987" y="397" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">CO Log → … → Rev</text>
+<text x="987" y="419" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Select a reason and describe the</text>
+<text x="987" y="441" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">changes. Create the next letter</text>
+<text x="987" y="463" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">from the approved estimate.</text>
+<path d="M812 411 H701" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#rev)"/>
+<rect x="812" y="534" width="350" height="142" rx="12" fill="#fff5e3" stroke="#d6a464" stroke-width="1.5"/>
+<text x="987" y="565" text-anchor="middle" font-size="18" font-weight="700" fill="#975717">Revision needed?</text>
+<text x="987" y="591" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">Available from PM budget approval</text>
+<text x="987" y="613" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">until customer issuance, including</text>
+<text x="987" y="635" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">during the Project Controls handoff</text>
+<text x="987" y="657" text-anchor="middle" font-size="16" font-weight="400" fill="#37526a">and internal package review.</text>
+<path d="M987 534 V482" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#rev)"/>
+<path d="M698 545 H789 V1243 H698" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M698 678 H789" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M698 1115 H789" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M789 605 H810" fill="none" stroke="#975717" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#rev)"/>
+<rect x="822" y="765" width="332" height="480" rx="12" fill="#f8fafc" stroke="#d7e1e7" stroke-width="1.5"/>
+<text x="844" y="808" text-anchor="start" font-size="21" font-weight="700" fill="#10304a">Revision tracking</text>
+<text x="844" y="854" text-anchor="start" font-size="17" font-weight="700" fill="#116b75">One CO Log row</text>
+<text x="844" y="880" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Keep the CO number. Show the last</text>
+<text x="844" y="902" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">approved revision while the next</text>
+<text x="844" y="924" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">estimate is under review.</text>
+<text x="844" y="981" text-anchor="start" font-size="17" font-weight="700" fill="#116b75">Revision history</text>
+<text x="844" y="1007" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Earlier estimates remain read-only.</text>
+<text x="844" y="1029" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Each new revision returns to PM</text>
+<text x="844" y="1051" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">review and Project Controls.</text>
+<text x="844" y="1108" text-anchor="start" font-size="17" font-weight="700" fill="#116b75">My Work</text>
+<text x="844" y="1134" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">Track approvals, handoffs and</text>
+<text x="844" y="1156" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">confirmations separately from the</text>
+<text x="844" y="1178" text-anchor="start" font-size="16" font-weight="400" fill="#37526a">customer’s tracking status.</text>
+<text x="987" y="1365" text-anchor="middle" font-size="17" font-weight="700" fill="#10304a">Customer issuance closes</text>
+<text x="987" y="1388" text-anchor="middle" font-size="17" font-weight="700" fill="#10304a">the revision window.</text>
+<path d="M698 1369 H831" fill="none" stroke="#116b75" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+</g></svg>
