@@ -17,12 +17,6 @@ const projectTitle = "Rayburn Res II Early Works";
 const fresh = () => ({ setup: { job: "24005", labor: [], equipment: [] }, records: [], rfis: [], tasks: [], draft: {} });
 let storageUnavailable = false;
 let state = fresh();
-try {
-  const saved = localStorage.getItem(storageKey);
-  if (saved) state = JSON.parse(saved);
-} catch {
-  storageUnavailable = true;
-}
 
 let view = "setup";
 let setupTab = 0;
@@ -61,7 +55,17 @@ const currencyDisplay = value => clean(value) === "" ? "" : dollars(value);
 const rec = () => state.records.find(record => record.id === selected);
 const changeNumber = record => record.co ? "CO-" + record.co : "PCO-" + record.id;
 const reference = record => changeNumber(record) + " Rev " + (record.co ? record.coRevision : record.pcoRevision);
-const read = path => path.split(".").reduce((value, key) => value?.[key], state);
+function sharedClient(path) {
+  const [root, index, section, key] = path.split(".");
+  if (root === "records" && section === "clientLog" && TacoModel.sharedFields.includes(key)) {
+    return TacoModel.shared(state, state.records[index]);
+  }
+}
+function read(path) {
+  const shared = sharedClient(path);
+  if (shared) return shared[path.split(".").at(-1)];
+  return path.split(".").reduce((value, key) => value?.[key], state);
+}
 
 function lockedPCOField(path) {
   const [root, index, field] = path.split(".");
@@ -83,6 +87,14 @@ function write(path, value) {
   if (lockedEstimateSection(path)) return;
   if (lockedPCOField(path)) return;
   const keys = path.split(".");
+  if (keys[0] === "records" && keys[2] === "customerNumber") {
+    return TacoModel.linkCustomer(state, state.records[keys[1]], value);
+  }
+  const shared = sharedClient(path);
+  if (shared) {
+    shared[keys.at(-1)] = value;
+    return;
+  }
   let target = state;
   for (const key of keys.slice(0, -1)) target = target[key] ??= {};
   target[keys.at(-1)] = value;
@@ -98,10 +110,8 @@ function notify(message, error = false) {
 
 function persist(message) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
     storageUnavailable = false;
-    if (message) notify(message);
-    return true;
+    return workspace.save(message);
   } catch {
     storageUnavailable = true;
     notify("Browser storage is unavailable or full. Recent changes may be lost on reload.", true);
@@ -436,13 +446,14 @@ const logCollator = new Intl.Collator("en-US", { numeric: true, sensitivity: "ba
 function logVersion(record) {
   if (!record.co || (!record.controlsApproval && !record.revisions?.length)) return record;
   const approved = record.controlsApproval ? record : record.revisions.at(-1);
-  return { ...record, ...approved, customerNumber: record.customerNumber, scope: approved.estimateScope ?? approved.scope,
+  return { ...record, ...approved, customerNumber: record.customerNumber, clientLog: record.clientLog,
+    scope: approved.estimateScope ?? approved.scope,
     customerValue: clean(approved.customerValue) === "" ? estimateTotal(approved) : approved.customerValue };
 }
 
 function clientEntry(record) {
-  const client = record.clientLog || {};
-  const signedDate = record.customerEvidence === "Signed change order" ? record.customerDate : "";
+  const client = TacoModel.client(state, record);
+  const signedDate = !record.customerNumber && record.customerEvidence === "Signed change order" ? record.customerDate : "";
   const directiveDate = record.customerEvidence === "Written change directive" ? record.customerDate : "";
   const approvalDate = client.approvalDate || signedDate;
   const status = client.status || (approvalDate ? clientStatuses[1] : client.sentDate ? clientStatuses[2] : clientStatuses[3]);
@@ -460,6 +471,10 @@ function adjustedRevenue(entry) {
 }
 
 function logEstimateValues(record) {
+  const entered = record.clientLog?.testEstimate || {};
+  const row = workspace.logRow(record.id);
+  if (row) return logEstimateFields.map(spec => ({ ...spec,
+    value: clean(entered[spec.key]) === "" ? row[spec.key] ?? "" : entered[spec.key] }));
   const pricing = record.pricing || {};
   const hours = group => {
     const rows = pricing[group] || [];
@@ -478,7 +493,6 @@ function logEstimateValues(record) {
     directMaterials: costsByType("materials", "Direct"), indirectMaterials: costsByType("materials", "Indirect"),
     fabrication: costsByType("vendors", "Fabricator"), subcontracts: costsByType("vendors", "Subcontract")
   };
-  const entered = record.clientLog?.testEstimate || {};
   return logEstimateFields.map(spec => ({ ...spec, value: clean(entered[spec.key]) === "" ? calculated[spec.key] : entered[spec.key] }));
 }
 
@@ -630,6 +644,7 @@ function registerRows(all = false) {
       '" aria-label="Actions for ' + escapeHTML(reference(record)) + '">…</button>' +
       '<div class="log-actions" id="' + menuId + '" popover>' +
       button(record.status === "Open" ? "Revise PCO" : "Rev", "open-revision", { className: "text compact", value: record.id }) +
+      button("Customer details", "client-edit", { className: "text compact", value: record.id }) +
       "</div><span>" + line + "</span></div>";
     const number = escapeHTML(record.fcn || changeNumber(record));
     const change = all ? number : '<button class="row-link" type="button" data-action="open" data-value="' + record.id +
@@ -656,6 +671,22 @@ function registerRows(all = false) {
   return '<div class="table-wrap"><table class="client-grid" style="--client-column-count:' + columnCount + '" aria-label="Client change order log">' +
     colgroup + clientRegisterHeader(sections, all) + "<tbody>" + (rows.length ? rows.join("") : '<tr><td colspan="' + columnCount + '" class="empty">' +
       (state.records.length ? "No matching changes." : "No changes recorded.") + "</td></tr>") + "</tbody></table></div>";
+}
+
+function refreshCustomerLink(input) {
+  // Keep the active row controls in place so a click that commits the number still works.
+  const updated = document.createElement("template");
+  updated.innerHTML = registerRows();
+  const row = updated.content.querySelector('[data-bind="' + input.dataset.bind + '"]')?.closest("tr");
+  if (row) {
+    const cells = input.closest("tr").cells;
+    for (let i = 4; i < cells.length; i++) cells[i].textContent = row.cells[i].textContent;
+  } else {
+    main.querySelector("#register-results").replaceChildren(updated.content);
+  }
+  const { buckets, total } = clientTotals();
+  main.querySelector(".register-overview .card:last-child .card-body").innerHTML = clientDashboard(buckets, total);
+  main.querySelector(".register-footer").outerHTML = clientFooter(buckets, total);
 }
 
 function refreshLogFromControl(action, value) {
@@ -725,30 +756,34 @@ function renderClientDetails() {
   const path = "records." + state.records.indexOf(record);
   const client = path + ".clientLog.";
   const entry = clientEntry(record);
-  const estimate = logEstimateValues(record);
-  const estimateInputs = hours => estimate.filter(spec => Boolean(spec.hours) === hours).map(spec =>
-    field(client + "testEstimate." + spec.key, spec.label, { ...(hours ? numeric : currency), value: spec.value }));
-  return heading("CO Log", "CO Log Details", "for Testing Only", button("Back to CO Log", "nav", { value: "register" })) +
-    '<div class="split log-estimate-fields">' + card("Hours", "", fields(...estimateInputs(true))) +
-    card("Dollar amounts", "", fields(...estimateInputs(false))) + "</div>" +
-    card("Initial submittal", reference(record) + " · " + record.title, fields(
-      field(client + "status", "Client status", { type: "select", choices: clientStatuses, value: entry.status }),
-      field(path + ".fcn", "CO number"), field("", "Client CO number", { value: record.customerNumber, readonly: true }),
-      field(path + ".customerValue", "Customer change order value (USD)", { ...currency, readonly: Boolean(record.approvalRoute) }),
-      field(client + "delayDays", "Delay days", { type: "number", min: -36500, step: 1, value: entry.delay }),
-      field(client + "success", "Success estimate (%)", { type: "number", max: 100 }),
-      field(client + "sentDate", "Initial submittal date", { type: "date" }), field(client + "sentTo", "Initial submittal recipients"),
-      field(client + "startDate", "Work start date", { type: "date" }), field(client + "completionDate", "Work completion date", { type: "date", value: entry.completionDate })
-    )) + card("Client approvals", "", fields(
+  const number = record.customerNumber;
+  const count = number && state.records.filter(item =>
+    TacoModel.customerKey(item.customerNumber) === TacoModel.customerKey(number)).length;
+  const hint = number ? "Customer CO " + number + " · Shared across " + count + " linked change order" + (count === 1 ? "" : "s")
+    : "Applies to this change only. Enter a Client CO # in the log to link changes.";
+  return heading("CO Log", "Customer details", reference(record) + " · " + record.title,
+    button("Back to CO Log", "nav", { value: "register" })) +
+    columns(card("Customer approvals and amendment", hint, fields(
+      field(client + "status", "Client status", { type: "select", choices: clientStatuses, emptyLabel: "Automatic" }),
+      field(client + "sentDate", "Initial submittal date", { type: "date" }),
+      field(client + "sentTo", "Initial submittal recipients", { wide: true }),
       field(client + "preliminaryType", "Preliminary approval type", { type: "select", choices: ["Verbal", "Written"], value: entry.preliminaryType }),
       field(client + "preliminaryDate", "Preliminary approval date", { type: "date", value: entry.preliminaryDate }),
-      field(client + "approvedValue", "Approved value (USD)", currency), field(client + "approvalDate", "Final approval date", { type: "date", value: entry.approvalDate }),
-      field(client + "approvedBy", "Approved by")
-    )) + card("Contract amendment / billing", "", fields(
-      field(client + "amendmentSentDate", "Amendment submittal date", { type: "date" }), field(client + "amendmentSentTo", "Amendment submittal recipients"),
-      field(client + "amendmentNumber", "Amendment number"), field(client + "amendmentReceipt", "Executed amendment receipt date", { type: "date" }),
-      field(client + "awaitingAmendment", "Awaiting amendment (USD)", currency)
-    ) + actions(primary("Save client details", "save-client")));
+      field(client + "approvalDate", "Final approval date", { type: "date", value: entry.approvalDate }),
+      field(client + "approvedBy", "Approved by"),
+      field(client + "amendmentSentDate", "Amendment submittal date", { type: "date" }),
+      field(client + "amendmentSentTo", "Amendment submittal recipients"),
+      field(client + "amendmentNumber", "Amendment number"),
+      field(client + "executionDate", "Execution date", { type: "date" }),
+      field(client + "amendmentReceipt", "Executed amendment receipt date", { type: "date" })
+    )), card(reference(record), "Applies only to this contractor change", fields(
+      field(client + "approvedValue", "Approved value (USD)", currency),
+      field(client + "awaitingAmendment", "Awaiting amendment (USD)", currency),
+      field(client + "delayDays", "Delay days", { type: "number", min: -36500, step: 1, value: entry.delay }),
+      field(client + "success", "Success estimate (%)", { type: "number", max: 100 }),
+      field(client + "startDate", "Work start date", { type: "date" }),
+      field(client + "completionDate", "Work completion date", { type: "date", value: entry.completionDate })
+    ))) + actions(primary("Save client details", "save-client"));
 }
 
 function renderDeviation() {
@@ -929,22 +964,7 @@ const pricingGroups = {
 };
 
 function lineCost(group, row, setup = state.setup) {
-  const time = num(row.st) * num(row.stRate) + num(row.ot) * num(row.otRate);
-  const sales = num(setup.localTax) + num(setup.stateTax);
-  const tax = row.tax || "";
-  if (group === "direct" || group === "indirect") return round(time + num(row.diem));
-  if (group === "materials") {
-    const chosen = tax || "Sales tax + material markup";
-    const percent = (chosen.includes("Sales tax") ? sales : 0) + (chosen.toLowerCase().includes("material markup") ? num(setup.materialMarkup) : 0);
-    return round(num(row.qty) * num(row.rate) * (1 + percent / 100));
-  }
-  if (group === "vendors") {
-    const percent = row.type === "Fabricator" ? num(setup.fabricatorMarkup) : row.type === "Subcontract" ? num(setup.subcontractMarkup) : 0;
-    return round(num(row.price) * (1 + percent / 100));
-  }
-  const chosen = tax || (group === "owned" ? "Equipment use tax" : "None");
-  const percent = (chosen.includes("Sales tax") ? sales : 0) + (chosen.toLowerCase().includes("equipment use tax") ? num(setup.equipmentTax) : 0);
-  return round(time * (1 + percent / 100));
+  return TacoModel.lineCost(group, row, setup);
 }
 
 function estimateBreakdown(record) {
@@ -1046,7 +1066,7 @@ const revisionRates = () => Object.fromEntries(["localTax", "stateTax", "equipme
   .map(key => [key, num(state.setup[key])]));
 
 function canRevise(record) {
-  const client = record.clientLog || {};
+  const client = TacoModel.client(state, record);
   return Boolean(record.co && record.controlsApproval && ["Estimate", "Budget", "Record", "Submit"].includes(record.status) &&
     !client.sentDate && !client.approvalDate && !record.customerDate && !record.customerEvidence &&
     ![...clientStatuses.slice(0, 3), clientStatuses[4]].includes(client.status));
@@ -1914,6 +1934,8 @@ function startMonitor(record) {
   if (!record.approvalFiles?.length) return warnField("approvalFiles", "Attach evidence of customer authorization.");
   if (!record.paymentCommitment) return warnField("paymentCommitment", "Confirm the written customer payment commitment.");
   if (!record.pmRelease) return warnField("pmRelease", "Confirm PM authorization to release the work.");
+  const shared = TacoModel.shared(state, record);
+  if (shared && !shared.approvalDate && record.customerEvidence === "Signed change order") shared.approvalDate = record.customerDate;
   finishTask(record, "customer");
   transition(record, "Monitor", "Written authorization and PM release recorded.");
 }
@@ -2254,7 +2276,7 @@ main.addEventListener("input", ({ target }) => {
     return;
   }
   const path = target.dataset.bind;
-  if (!path || target.disabled || lockedEstimateSection(path)) return;
+  if (!path || target.disabled || lockedEstimateSection(path) || path.endsWith(".customerNumber")) return;
   let value = target.type === "checkbox" ? target.checked : target.value;
   if (target.hasAttribute("data-currency-min")) {
     const entered = clean(target.value);
@@ -2284,12 +2306,23 @@ main.addEventListener("change", ({ target }) => {
   if (root === "records" && labels[fieldKey]) {
     const record = state.records[index];
     const before = clean(target.defaultValue);
+    if (fieldKey === "customerNumber") {
+      try {
+        write(target.dataset.bind, target.value);
+        target.value = record.customerNumber;
+      } catch (error) {
+        record.customerNumber = target.value = before;
+        notify(error.message, true);
+        return;
+      }
+    }
     const after = clean(record[fieldKey]);
     if (before !== after) {
       const source = view === "register" ? "CO Log" : record.status === "Record" ? "Record" : estimateTabs[estimateTab];
       log(record, labels[fieldKey] + " changed from " + (before || "blank") + " to " + (after || "blank"), source);
       target.defaultValue = after;
       persist();
+      if (view === "register") refreshCustomerLink(target);
       if (view === "record") main.querySelector("#activity-history .card-body").innerHTML = activityHistory(record);
     }
   }
@@ -2323,17 +2356,28 @@ window.addEventListener("afterprint", () => {
   if (printRegister) printRegister.replaceChildren();
 });
 
-const savedTaskCount = state.tasks.length;
-state.records.filter(record => record.status === "Open").forEach(queuePCOApproval);
-state.records.filter(record => record.status === "Estimate").forEach(record => {
-  if (record.controlsApproval) queueControlsHandoff(record);
-  else queueBudgetApproval(record);
-});
-const approvedPCOs = state.records.filter(record => !record.co && record.status !== "Open" &&
-  (record.controlsApproval || ["Budget", "Record"].includes(record.status)));
-approvedPCOs.forEach(assignCONumber);
-if (approvedPCOs.length || state.tasks.length !== savedTaskCount) persist();
-render();
+async function initializeWorkspace() {
+  try {
+    const data = await workspace.load();
+    if (!data) return;
+    state = data;
+  } catch (error) {
+    main.textContent = "Workspace could not open. " + error.message;
+    return;
+  }
+  const savedTaskCount = state.tasks.length;
+  state.records.filter(record => record.status === "Open").forEach(queuePCOApproval);
+  state.records.filter(record => record.status === "Estimate").forEach(record => {
+    if (record.controlsApproval) queueControlsHandoff(record);
+    else queueBudgetApproval(record);
+  });
+  const approvedPCOs = state.records.filter(record => !record.co && record.status !== "Open" &&
+    (record.controlsApproval || ["Budget", "Record"].includes(record.status)));
+  approvedPCOs.forEach(assignCONumber);
+  if (approvedPCOs.length || state.tasks.length !== savedTaskCount) persist();
+  render();
+  showResetDialog();
+}
 
 const resetDialog = document.querySelector("#reset-data-dialog");
 function openResetDialog() {
@@ -2363,22 +2407,22 @@ function resetWorkspace() {
   logSort = null;
   if (resetDialog.open) resetDialog.close();
   render(true);
-  notify("Change Management data cleared in this browser.");
+  notify(workspace.sql ? "Local SQLite workspace cleared." : "Change Management data cleared in this browser.");
 }
 resetDialog.addEventListener("close", clearResetLink);
-document.querySelector("#reset-data-confirm").addEventListener("click", () => {
+document.querySelector("#reset-data-confirm").addEventListener("click", async () => {
   try {
-    localStorage.removeItem(storageKey);
-  } catch {
+    await workspace.clear();
+  } catch (cause) {
     const error = document.querySelector("#reset-data-error");
-    error.textContent = "The browser blocked access to the saved data. Open this copy of the app in the browser where you used it.";
+    error.textContent = cause.message;
     error.hidden = false;
     return;
   }
   resetWorkspace();
 });
 window.addEventListener("storage", event => {
-  if (event.key === storageKey && event.newValue === null) resetWorkspace();
+  if (!workspace.sql && event.key === storageKey && event.newValue === null) resetWorkspace();
 });
 window.addEventListener("hashchange", showResetDialog);
-showResetDialog();
+initializeWorkspace();
