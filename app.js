@@ -1600,7 +1600,7 @@ function renderCO(record, path) {
   return heading("CO Log", stageTitles[history ? stage : record.status], reference(record) + " · " + record.title) +
     '<div class="summary">' + badge(record.basis, "neutral") + "</div>" +
     tabs(stages, index, "phase-tab", furthest) + body +
-    (stage === "Estimate" || stage === "Budget" ? "" :
+    (["Estimate", "Budget", "Record"].includes(stage) ? "" :
       '<details><summary>' +
       'Approved PCO-' + escapeHTML(record.id) + ' Rev ' + escapeHTML(record.pcoRevision) + ' (read-only)</summary>' +
       '<div>' +
