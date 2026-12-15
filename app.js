@@ -1295,9 +1295,8 @@ function readOnlyOverview(record, compact = false) {
   return overview;
 }
 
-function estimateLineItems(record, populatedOnly = false) {
-  return Object.entries(pricingGroups).filter(([group]) => !populatedOnly || record.pricing?.[group]?.length)
-    .map(([group, [label, columns]]) =>
+function estimateLineItems(record) {
+  return Object.entries(pricingGroups).map(([group, [label, columns]]) =>
     reviewCard(group === "vendors" ? "Subcontractors" : label, "", reviewRows(record.pricing?.[group] || [], columns, group, record.approvedRates))).join("");
 }
 
@@ -1485,7 +1484,6 @@ function requestCostSummary(record, costs) {
 
 function requestDetails(record, path, readOnly) {
   const setup = state.setup;
-  const lines = estimateLineItems(record, true);
   const sent = TacoModel.client(state, record).sentDate;
   const costs = estimateComponents(record);
   const hours = round(num(costs.directHours) + num(costs.indirectHours));
@@ -1501,8 +1499,6 @@ function requestDetails(record, path, readOnly) {
     requestCostSummary(record, costs) +
     field("", "Total Project Extension", { value: totalProjectExtension(record), readonly: true }) +
     (record.revision ? '<details open><summary>Revision changes</summary>' + details(revisionFacts(record), "budget-summary") + '</details>' : "") +
-    '<details><summary>Estimate details</summary>' + details([["PM estimate approval", record.controlsApproval?.date]]) +
-      estimateTotals(record) + lines + '</details>' +
     '<section><h2>Supporting documents</h2>' + recordDocuments(record, path) + '</section></div>');
 }
 
