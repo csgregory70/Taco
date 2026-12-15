@@ -189,6 +189,9 @@ function editTable(path, columns, options = {}) {
   const entries = visible.map((index, position) => [
     ...(numbered ? [String(position + 1)] : []),
     ...columns.map(({ key, label: caption, ...settings }) => {
+      if (columns === laborColumns && laborRateHours[key]) {
+        settings.required = clean(rows[index][laborRateHours[key]]) !== "";
+      }
       if (pricingSheets[group] === "Equipment" && equipmentPricingFields.includes(key)) {
         settings.disabled = !equipmentUnits.includes(rows[index].unit);
       }
@@ -894,6 +897,7 @@ function renderCustomerNotice(record, path) {
 
 const numeric = { type: "number" };
 const textColumn = { type: "text" };
+const laborRateHours = { stRate: "st", otRate: "ot" };
 const laborColumns = rowColumns([
   ["name", "Labor classification", textColumn], ["diem", "Per diem ($)", currency],
   ["st", "ST hours", numeric], ["stRate", "Contract ST Rate ($)", currency], ["ot", "OT hours", numeric], ["otRate", "Contract OT Rate ($)", currency]
@@ -1006,6 +1010,15 @@ function scheduleSummary(record) {
 
 function missingBudgetRequirements(record, breakdown) {
   const missing = [];
+  for (const group of ["direct", "indirect"]) {
+    for (const [index, row] of (record.pricing?.[group] || []).entries()) {
+      for (const [rate, hours] of Object.entries(laborRateHours)) {
+        if (clean(row[hours]) !== "" && clean(row[rate]) === "") {
+          missing.push(pricingSheets[group] + " row " + (index + 1) + " Contract " + hours.toUpperCase() + " Rate");
+        }
+      }
+    }
+  }
   if (!breakdown.length) missing.push("estimated budget");
   const rows = scheduleRows(record);
   const days = value => clean(value) !== "" && Number.isInteger(Number(value)) && Number(value) >= 0;
@@ -1779,6 +1792,11 @@ function updateTotals(path, input) {
     const record = state.records[recordIndex];
     const rows = record.pricing[group];
     const row = rows[rowIndex];
+    const labor = group === "direct" || group === "indirect";
+    if (labor && laborRateHours[fieldName + "Rate"]) {
+      const rateField = main.querySelector('[data-bind="' + path + 'Rate"]');
+      if (rateField) rateField.required = clean(row[fieldName]) !== "";
+    }
     if (fieldName === "unit" && pricingSheets[group] === "Equipment") {
       const rowPath = keys.slice(0, 5).join(".");
       for (const key of equipmentPricingFields) {
@@ -1787,7 +1805,6 @@ function updateTotals(path, input) {
       }
     }
     if (["name", "unit"].includes(fieldName) && input.type !== "number") {
-      const labor = ["direct", "indirect"].includes(group);
       const rates = labor ? state.setup.labor : state.setup.equipment;
       const rate = rates?.find(entry => clean(entry.name).toLowerCase() === clean(row.name).toLowerCase());
       const period = labor ? "hourly" : { Hour: "hourly", Week: "weekly", Month: "monthly" }[row.unit];
@@ -2070,7 +2087,11 @@ document.addEventListener("click", event => {
       main.querySelector('[name="number"]').focus();
       break;
     case "setup-tab": setupTab = Number(value); render(); break;
-    case "estimate-tab": estimateTab = Number(value); render(); break;
+    case "estimate-tab":
+      if ([pricingSheets.direct, pricingSheets.indirect].includes(estimateTabs[estimateTab]) && !validInputs()) break;
+      estimateTab = Number(value);
+      render();
+      break;
     case "phase-tab": phaseView = Number(value); pricingView = phaseView === 0 && rec().status !== "Estimate" ? 1 : 0; render(); break;
     case "estimate-history-tab": pricingView = Number(value) + 1; render(); break;
     case "pricing-view": pricingView = Number(value); render(); break;
