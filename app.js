@@ -1488,9 +1488,9 @@ function requestDetails(record, path, readOnly) {
   const costs = estimateComponents(record);
   const hours = round(num(costs.directHours) + num(costs.indirectHours));
   const header = details([
-    ["Client", setup.customer], ["PIC job #", setup.job], ["PIC change order #", reference(record)],
+    ["Client", setup.customer], ["Primoris Job #", setup.job], ["Primoris Change Order #", reference(record)],
     ["Client contract #", setup.contractNumber], ["Work order #", setup.workOrder], ["Client PO #", setup.purchaseOrder],
-    ["PIC contract item", record.ci || "—"], ["Assigned phase codes", phaseCodes(record)], ["Submittal date", formatWorkDate(sent)]
+    ["Primoris Contract Item", record.ci || "—"], ["Assigned phase codes", phaseCodes(record)], ["Submittal date", formatWorkDate(sent)]
   ], "budget-summary");
   return card("Change Order Form", "", '<div class="request-review stack">' + header +
     field(path + ".customerNumber", "Customer change number", { readonly: readOnly }) +
@@ -1542,7 +1542,8 @@ function submitStage(record, path) {
   const needsInternal = needsAdditionalApproval(record);
   const needsCommercials = Boolean(record.commercialsReviewRequired);
   const pending = pendingCustomerApproval(record);
-  const disabled = Boolean(pending);
+  const sent = TacoModel.client(state, record).sentDate;
+  const disabled = Boolean(pending) || !sent;
   const recorded = needsInternal && record.internalDate && record.internalEvidence;
   return columns(card("Approval route and evidence", "", details([["Approval route", route], ["PM approval", record.pmApproved],
     ...(recorded ? [["Additional DOA approval", record.internalDate + " · " + record.internalEvidence]] : []),
@@ -1559,8 +1560,9 @@ function submitStage(record, path) {
     (needsCommercials ? '<hr class="divider">' + upload(path + ".commercialsSignature", "Attach the Commercials VP's signed review", true) : "") +
     '<p class="hint">Use email for eligible high-level Primoris DOA approvals. Verbal approval does not authorize work.</p>'),
   card("Release changed work", "", '<p class="hint" id="pending-approval" role="status">' + escapeHTML(pending) + '</p>' +
-    field(path + ".clientLog.sentDate", "Date issued to customer", { type: "date", max: today(), disabled }) +
-    '<p class="hint">Recording customer issuance closes the revision window.</p>' +
+    (sent ? details([["Submittal date", formatWorkDate(sent)]]) :
+      primary("Record customer routing", "record-routing", { disabled: Boolean(pending) }) +
+      '<p class="hint">Use this after sending the package to the customer. It records today’s submittal date and closes the revision window.</p>') +
     check(path + ".paymentCommitment", "Written customer payment commitment is on record") +
     check(path + ".pmRelease", "PM authorized release of the work") + actions(primary("Advance to monitor", "monitor-co"))));
 }
@@ -2218,10 +2220,23 @@ function recordPackageResponse(record, form) {
   transition(record, "Submit", "Customer approval workflow recorded in My Work.");
 }
 
+function recordCustomerRouting(record) {
+  if (record.status !== "Submit" || TacoModel.client(state, record).sentDate) return;
+  const pending = pendingCustomerApproval(record);
+  if (pending) return notify(pending, true);
+  const client = TacoModel.shared(state, record) || (record.clientLog ??= {});
+  client.sentDate = today();
+  if (client.status === clientStatuses[3]) delete client.status;
+  log(record, "Routed to the customer on " + client.sentDate + ".", "Submit");
+  persist("Customer routing recorded.");
+  render();
+}
+
 function startMonitor(record) {
   if (!validInputs()) return;
   const pending = pendingCustomerApproval(record);
   if (pending) return notify(pending, true);
+  if (!TacoModel.client(state, record).sentDate) return notify("Record customer routing first.", true);
   if (needsAdditionalApproval(record) && (record.internalDate > record.customerDate ||
       (record.commercialsReviewRequired && record.commercialsSignatureDate > record.customerDate))) {
     return warnField("customerDate", "Customer authorization must follow the required internal approvals.");
@@ -2354,6 +2369,7 @@ function handleRecordAction(action) {
       return;
     }
     case "summary": downloadSummary(record); return;
+    case "record-routing": recordCustomerRouting(record); return;
     case "monitor-co": startMonitor(record); return;
     case "budget-breakdown":
       if (!validInputs()) return;
@@ -2624,8 +2640,10 @@ main.addEventListener("input", ({ target }) => {
   if (path.endsWith(".internalDate") || path.endsWith(".internalEvidence") || path.endsWith(".commercialsSignatureDate")) {
     const pending = pendingCustomerApproval(rec());
     main.querySelector("#pending-approval").textContent = pending;
-    for (const input of main.querySelectorAll('[data-bind$=".clientLog.sentDate"], [data-bind$=".customerDate"], [data-bind$=".customerEvidence"]')) {
-      input.disabled = Boolean(pending);
+    const routing = main.querySelector('[data-action="record-routing"]');
+    if (routing) routing.disabled = Boolean(pending);
+    for (const input of main.querySelectorAll('[data-bind$=".customerDate"], [data-bind$=".customerEvidence"]')) {
+      input.disabled = Boolean(pending || routing);
     }
   }
   if (path.endsWith(".doaApprover")) {
