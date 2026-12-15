@@ -436,7 +436,7 @@ const logCollator = new Intl.Collator("en-US", { numeric: true, sensitivity: "ba
 function logVersion(record) {
   if (!record.co || (!record.controlsApproval && !record.revisions?.length)) return record;
   const approved = record.controlsApproval ? record : record.revisions.at(-1);
-  return { ...record, ...approved, scope: approved.estimateScope ?? approved.scope,
+  return { ...record, ...approved, customerNumber: record.customerNumber, scope: approved.estimateScope ?? approved.scope,
     customerValue: clean(approved.customerValue) === "" ? estimateTotal(approved) : approved.customerValue };
 }
 
@@ -640,6 +640,7 @@ function registerRows(all = false) {
       values.splice(6, 0, ...logEstimateValues(record).map(({ value, hours }) => hours ? value : clientCurrency(value)));
     }
     const contents = [lineCell, escapeHTML(phaseCodes(record)), change, ...values.map(escapeHTML)];
+    if (!all) contents[3] = control("records." + (line - 1) + ".customerNumber", "Customer change number for " + changeNumber(record));
     const cells = visibleColumns.map(column => {
       const style = column === 6 || column === 7 ? ' class="register-description"' : column >= 8 ? ' class="register-value"' : "";
       return "<td" + style + ">" + contents[column] + "</td>";
@@ -732,7 +733,7 @@ function renderClientDetails() {
     card("Dollar amounts", "", fields(...estimateInputs(false))) + "</div>" +
     card("Initial submittal", reference(record) + " · " + record.title, fields(
       field(client + "status", "Client status", { type: "select", choices: clientStatuses, value: entry.status }),
-      field(path + ".fcn", "CO number"), field(path + ".customerNumber", "Client CO number"),
+      field(path + ".fcn", "CO number"), field("", "Client CO number", { value: record.customerNumber, readonly: true }),
       field(path + ".customerValue", "Customer change order value (USD)", { ...currency, readonly: Boolean(record.approvalRoute) }),
       field(client + "delayDays", "Delay days", { type: "number", min: -36500, step: 1, value: entry.delay }),
       field(client + "success", "Success estimate (%)", { type: "number", max: 100 }),
@@ -1215,7 +1216,7 @@ function renderEstimate(record, path) {
       field("", "Primoris Job Number", { value: model.job, readonly: true, wide: true }),
       field(path + ".estimateScope", "Description of work", { value: record.estimateScope ?? record.scope, type: "textarea", wide: true, required: true, readonly: Boolean(record.controlsApproval) })
     )), card("Approval and CO log", "", details([["Pricing basis", record.basis], ["PM approved advancement", record.advanceDate], ["Status", record.status]]) +
-      '<div style="margin-top:16px">' + fields(field(path + ".customerNumber", "Customer CO Number"), field("", "Primoris CO Number", { value: reference(record), readonly: true })) + '</div>')) + '</div>',
+      '<div style="margin-top:16px">' + fields(field("", "Customer CO Number", { value: record.customerNumber, readonly: true }), field("", "Primoris CO Number", { value: reference(record), readonly: true })) + '</div>')) + '</div>',
     (record.basis === "T&M" ? banner("Timekeeping import requires a connection. Enter verified PCO-tagged hours here.") : "") + pricingCard("direct", path),
     pricingCard("indirect", path),
     pricingCard("owned", path) + pricingCard("motor", path) + pricingCard("other", path),
@@ -2278,16 +2279,18 @@ main.addEventListener("input", ({ target }) => {
 });
 
 main.addEventListener("change", ({ target }) => {
-  const fieldKey = target.dataset.bind?.split(".").at(-1);
+  const [root, index, fieldKey] = target.dataset.bind?.split(".") || [];
   const labels = { customerNumber: "Customer CO Number", estimateScope: "Description of work" };
-  if (labels[fieldKey] && view === "record" && rec()?.status === "Estimate") {
+  if (root === "records" && labels[fieldKey]) {
+    const record = state.records[index];
     const before = clean(target.defaultValue);
-    const after = clean(rec()[fieldKey]);
+    const after = clean(record[fieldKey]);
     if (before !== after) {
-      log(rec(), labels[fieldKey] + " changed from " + (before || "blank") + " to " + (after || "blank"), estimateTabs[estimateTab]);
+      const source = view === "register" ? "CO Log" : record.status === "Record" ? "Record" : estimateTabs[estimateTab];
+      log(record, labels[fieldKey] + " changed from " + (before || "blank") + " to " + (after || "blank"), source);
       target.defaultValue = after;
       persist();
-      main.querySelector("#activity-history .card-body").innerHTML = activityHistory(rec());
+      if (view === "record") main.querySelector("#activity-history .card-body").innerHTML = activityHistory(record);
     }
   }
   if (pricingBefore.has(target) && target.validity.valid) {
