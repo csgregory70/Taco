@@ -5,6 +5,32 @@ const TacoModel = (() => {
   const clean = value => String(value ?? "").trim();
   const num = value => Number(value) || 0;
   const round = value => Math.round((value + Number.EPSILON) * 100) / 100;
+  const pcoCategories = {
+    "Scope Changes": ["Owner Requested Change", "Scope Addition", "Scope Reduction / Credit", "Quantity Variance"],
+    "Engineering & Design": ["Design Change", "Design Error or Omission"],
+    "Site Conditions": ["Differing Site Conditions", "Unforeseen Conditions"],
+    "Schedule & Productivity": ["Owner-Caused Delay", "Acceleration", "Suspension of Work", "Disruption / Loss of Productivity"],
+    "External Events": ["Force Majeure", "Change in Law", "Regulatory Change", "Third-Party Impact", "Excusable Event"],
+    "Other": []
+  };
+  const legacyCategories = new Map([
+    ["Owner Cause Delay", ["Schedule & Productivity", "Owner-Caused Delay"]],
+    ["Owner Requested Change", ["Scope Changes", "Owner Requested Change"]],
+    ["Force Majeure Event", ["External Events", "Force Majeure"]],
+    ["Change in Law", ["External Events", "Change in Law"]],
+    ["Excusable Event", ["External Events", "Excusable Event"]]
+  ]);
+  function upgradeCategories(state) {
+    function upgrade(item) {
+      const pair = legacyCategories.get(item?.pcoCategory);
+      if (pair) [item.pcoCategory, item.pcoSubcategory] = pair;
+    }
+    upgrade(state.draft);
+    for (const record of state.records) {
+      upgrade(record);
+      record.revisions?.forEach(upgrade);
+    }
+  }
   const projectSetup = setup => ({
     company: "", job: "", projectTitle: "", labor: [], equipment: [],
     // Older copies of the original job stored only its number.
@@ -44,6 +70,7 @@ const TacoModel = (() => {
   }
 
   function normalize(state) {
+    upgradeCategories(state);
     state.setup = projectSetup(state.setup);
     state.rfis ??= [];
     state.draft ??= {};
@@ -73,6 +100,7 @@ const TacoModel = (() => {
     const percent = (chosen.includes("Sales tax") ? sales : 0) + (chosen.toLowerCase().includes("equipment use tax") ? num(setup.equipmentTax) : 0);
     return round(time * (1 + percent / 100));
   }
-  return { projectSetup, customerKey, sharedFields, shared, client, linkCustomer, normalize, lineCost };
+  return { projectSetup, pcoCategories, legacyCategories, upgradeCategories,
+    customerKey, sharedFields, shared, client, linkCustomer, normalize, lineCost };
 })();
 if (typeof module !== "undefined") module.exports = TacoModel;

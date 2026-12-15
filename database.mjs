@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS ChangeOrder(
 );
 CREATE TABLE IF NOT EXISTS CORevision(
   orderID INTEGER REFERENCES ChangeOrder ON DELETE CASCADE, version INTEGER, data TEXT NOT NULL,
-  ${generated(["pcoRevision","coRevision","title","scope","estimateScope","status","basis","pcoCategory","identified","source"])},
+  ${generated(["pcoRevision","coRevision","title","scope","estimateScope","status","basis","pcoCategory","pcoSubcategory","identified","source"])},
   ${generated(["customerValue","cost","days","actual"],"REAL")}, estimate REAL,
   pricingKeys TEXT, PRIMARY KEY(orderID,version)
 );
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS Document(
 );
 CREATE TABLE IF NOT EXISTS Task(
   id TEXT PRIMARY KEY, orderID INTEGER NOT NULL REFERENCES ChangeOrder ON DELETE CASCADE, position INTEGER,
-  data TEXT NOT NULL, ${generated(["label","owner","createdDate","due","sentDate"])}, ${generated(["done","notRequired","superseded"],"INTEGER")}
+  data TEXT NOT NULL, ${generated(["label","owner","createdDate","createdAt","due","sentDate"])}, ${generated(["done","notRequired","superseded"],"INTEGER")}
 );
 CREATE TABLE IF NOT EXISTS ActivityHistory(
   orderID INTEGER REFERENCES ChangeOrder ON DELETE CASCADE, position INTEGER, data TEXT NOT NULL,
@@ -71,9 +71,10 @@ CREATE TABLE IF NOT EXISTS ActivityHistory(
 );
 CREATE TABLE IF NOT EXISTS RFI(
   projectID INTEGER REFERENCES Project, position INTEGER, data TEXT NOT NULL,
-  ${generated(["number","subject","submitted","status"])}, PRIMARY KEY(projectID,position)
+  ${generated(["number","subject","submitted","status","createdAt"])}, PRIMARY KEY(projectID,position)
 );
-CREATE VIEW IF NOT EXISTS vw_COLog AS
+`;
+const logView = `CREATE VIEW IF NOT EXISTS vw_COLog AS
 WITH labor AS (
   SELECT orderID,version,
     sum(coalesce(st,0)+coalesce(ot,0)) FILTER(WHERE category='direct' AND (st IS NOT NULL OR ot IS NOT NULL)) AS directHours,
@@ -94,8 +95,9 @@ WITH labor AS (
   FROM Budget GROUP BY orderID,version
 )
 SELECT o.orderID,o.projectID,o.position,o.co,c.customerNumber,o.logVersion,o.currentVersion,
+  json_extract(live.data,'$.createdAt') AS createdAt,
   coalesce(r.coRevision,r.pcoRevision) AS revision, r.title,coalesce(r.estimateScope,r.scope) AS scope,
-  r.basis,r.pcoCategory,live.status AS internalStatus,b.phaseCodes,b.establishedBudget,r.estimate,
+  r.basis,r.pcoCategory,r.pcoSubcategory,live.status AS internalStatus,b.phaseCodes,b.establishedBudget,r.estimate,
   coalesce(r.customerValue,r.estimate,r.cost) AS revenue,r.actual,
   round(l.directHours,2) AS directHours, round(l.directLabor,2) AS directLabor,
   round(l.indirectHours,2) AS indirectHours,round(l.indirectLabor,2) AS indirectLabor,
@@ -120,6 +122,25 @@ LEFT JOIN budgets b ON b.orderID=r.orderID AND b.version=r.version;
 export function openWorkspace(filename) {
   const db = new DatabaseSync(filename);
   db.exec(schema);
+  for (const table of ["Task", "RFI"]) {
+    if (!db.prepare("PRAGMA table_xinfo(" + table + ")").all().some(column => column.name === "createdAt"))
+      db.exec("ALTER TABLE " + table + " ADD COLUMN " + generated(["createdAt"]));
+  }
+  if (!db.prepare("PRAGMA table_xinfo(CORevision)").all().some(column => column.name === "pcoSubcategory")) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec("ALTER TABLE CORevision ADD COLUMN " + generated(["pcoSubcategory"]));
+      const upgrade = db.prepare(`UPDATE CORevision SET data = json_set(data, '$.pcoCategory', ?, '$.pcoSubcategory', ?)
+        WHERE pcoCategory = ? AND pcoSubcategory IS NULL`);
+      for (const [old, pair] of model.legacyCategories) upgrade.run(...pair, old);
+      db.exec("DROP VIEW IF EXISTS vw_COLog");
+      db.exec(logView);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  } else db.exec(logView);
   // Expose the same setup fields on workspaces created before the project header was editable.
   const projectColumns = db.prepare("PRAGMA table_xinfo(Project)").all();
   for (const key of ["company", "projectTitle"]) {

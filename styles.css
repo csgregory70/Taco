@@ -194,8 +194,7 @@ tfoot td { font-weight: 750; background: var(--soft); }
 @media (max-width: 480px) { .pco-review .data-list { grid-template-columns: 1fr; } }
 .check { display: flex; gap: 8px; align-items: flex-start; color: var(--navy); padding: 8px 0; font-size: .86rem; }
 .check input { accent-color: var(--accent); margin-top: 3px; }
-.pco-category label { display: flex; align-items: center; gap: 8px; min-height: 26px; color: var(--navy); font-size: .86rem; cursor: pointer; }
-.pco-category input { accent-color: var(--accent); margin: 0; }
+.pco-category { display: grid; gap: 16px; }
 .open-change > .split { align-items: stretch; }
 .open-change > .split > div { display: flex; flex-direction: column; }
 .open-change > .split > div > .card:last-child { flex-grow: 1; }

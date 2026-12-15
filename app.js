@@ -72,7 +72,7 @@ function read(path) {
 function lockedPCOField(path) {
   const [root, index, field] = path.split(".");
   return root === "records" && state.records[index]?.status !== "Open" &&
-    ["title", "source", "identified", "scope", "basis", "cost", "days", "pcoCategory", "accLink", "files", "activity", "pcoRevision"].includes(field);
+    ["title", "source", "identified", "scope", "basis", "cost", "days", "pcoCategory", "pcoSubcategory", "accLink", "files", "activity", "pcoRevision"].includes(field);
 }
 
 function supportingFiles(record) {
@@ -423,25 +423,30 @@ const logEstimateFields = [
   { key: "fabrication", label: "Fab $" },
   { key: "subcontracts", label: "Sub $" }
 ];
+const createdHeading = "Date / Time Created";
 const logColumns = [
-  ...clientColumns.slice(0, 7), "Description of Change", "Rev #", ...logEstimateFields.map(field => field.label),
+  ...clientColumns.slice(0, 7), "Description of Change", "Rev #", createdHeading, "PCO Category", "PCO Subcategory",
+  ...logEstimateFields.map(field => field.label),
   "Revenue $ Value", "Actual Cost Spent to Date", "% Success", "Adjusted Revenue $ Value", ...clientColumns.slice(10)
 ];
 const logSections = [
-  { ...clientSections[0], end: 18, subgroups: [[18, ""]], collapsedColumns: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
-  { ...clientSections[1], start: 18, end: 29,
+  { ...clientSections[0], end: 21, subgroups: [[21, ""]], collapsedColumns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { ...clientSections[1], start: 21, end: 32,
     subgroups: [[5, "CO Estimate"], [4, "Transmit to Client"], [2, "Preliminary Approval"]],
-    collapsedColumns: [18, 22, 23, 24, 25, 26, 27, 28], collapsedLabels: { 18: "$ Value" },
+    collapsedColumns: [21, 25, 26, 27, 28, 29, 30, 31], collapsedLabels: { 21: "$ Value" },
     collapsedSubgroups: clientSections[1].subgroups },
-  { ...clientSections[2], start: 29, end: 32 },
-  { ...clientSections[3], start: 32, end: 37 }
+  { ...clientSections[2], start: 32, end: 35 },
+  { ...clientSections[3], start: 35, end: 40 }
 ];
 const sortableLogColumns = new Map([
   [1, ({ record }) => phaseCodes(record)],
   [2, ({ record }) => record.fcn || changeNumber(record)],
   [3, ({ record }) => record.customerNumber],
   [4, ({ record }) => record.basis],
-  [5, ({ entry }) => entry.status]
+  [5, ({ entry }) => entry.status],
+  [9, ({ record }) => record.createdAt],
+  [10, ({ record }) => record.pcoCategory],
+  [11, ({ record }) => record.pcoSubcategory]
 ]);
 const logCollator = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
 
@@ -622,7 +627,8 @@ function registerRows(all = false) {
     }
     return { record, entry, line: index + 1 };
   }).filter(({ record, entry }) => {
-    const text = [reference(record), "PCO-" + record.id, record.fcn, record.title, record.customerNumber, entry.amendmentNumber, phaseCodes(record)].join(" ").toLowerCase();
+    const text = [reference(record), "PCO-" + record.id, record.fcn, record.title, record.customerNumber,
+      entry.amendmentNumber, phaseCodes(record), record.pcoCategory, record.pcoSubcategory].join(" ").toLowerCase();
     return all || ((!filter || filter === entry.status) && text.includes(search.trim().toLowerCase()));
   });
   if (!all && logSort) {
@@ -654,7 +660,8 @@ function registerRows(all = false) {
     if (!all) {
       values.splice(7, 0, clientCurrency(record.actual), clean(entry.success) === "" ? "" : entry.success + "%",
         clean(entry.value) === "" ? "" : dollars(adjustedRevenue(entry)));
-      values.splice(6, 0, ...logEstimateValues(record).map(({ value, hours }) => hours ? value : clientCurrency(value)));
+      values.splice(6, 0, formatCreated(record.createdAt), record.pcoCategory, record.pcoSubcategory,
+        ...logEstimateValues(record).map(({ value, hours }) => hours ? value : clientCurrency(value)));
     }
     const contents = [lineCell, escapeHTML(phaseCodes(record)), change, ...values.map(escapeHTML)];
     if (!all) contents[3] = control("records." + (line - 1) + ".customerNumber", "Customer change number for " + changeNumber(record));
@@ -715,12 +722,12 @@ function renderPrintRegister() {
 
 function renderRfiLog() {
   const rows = (state.rfis || []).map((entry, index) => [
-    escapeHTML(entry.number), escapeHTML(entry.subject), escapeHTML(entry.submitted), statusBadge(entry.status),
+    escapeHTML(entry.number), escapeHTML(entry.subject), formatCreated(entry.createdAt), escapeHTML(entry.submitted), statusBadge(entry.status),
     button("Edit", "edit-rfi", { className: "compact", value: index, aria: "Edit RFI " + entry.number })
   ]);
   return heading("RFI Log", "RFI Log", "", primary("Add RFI", "edit-rfi", { symbol: "add" })) +
     card("Requests for information", "", rows.length
-      ? table(["RFI number", "Subject", "Date submitted", "Status", "Actions"], rows)
+      ? table(["RFI number", "Subject", createdHeading, "Date submitted", "Status", "Actions"], rows)
       : '<p class="empty">No RFIs recorded.</p>');
 }
 
@@ -742,7 +749,7 @@ function renderRegister() {
   return '<div class="client-register">' + heading("CO Log", "Project Change Order Log", "", controls) +
     '<div class="split register-overview">' + card("Project information", "", clientProjectDetails()) +
     card("Dashboard", "", clientDashboard(buckets, total)) + "</div>" +
-    '<div class="filter-bar"><input type="search" id="register-search" aria-label="Search CO Log" placeholder="Search by title, change number, or phase code" value="' +
+    '<div class="filter-bar"><input type="search" id="register-search" aria-label="Search CO Log" placeholder="Search by title, change number, phase code, category or subcategory" value="' +
     escapeHTML(search) + '"><select id="register-filter" aria-label="Filter by status"><option value="">All statuses</option>' +
     [...clientStatuses, controlsStatus].map(status => '<option' + (filter === status ? " selected" : "") + ">" + escapeHTML(status) + "</option>").join("") +
     '</select></div><div id="register-results">' + registerRows() + "</div>" + clientFooter(buckets, total) +
@@ -806,7 +813,29 @@ function noticeDate(record) {
   return date.toISOString().slice(0, 10);
 }
 
-const pcoCategories = ["Owner Cause Delay", "Owner Requested Change", "Force Majeure Event", "Change in Law", "Excusable Event"];
+const { pcoCategories } = TacoModel;
+function subcategoryField(path) {
+  const category = read(path + ".pcoCategory");
+  const key = path + ".pcoSubcategory";
+  if (category === "Other") return field(key, "PCO Subcategory", { required: true, placeholder: "Describe the change category" });
+  return field(key, "PCO Subcategory", { type: "select", required: true, disabled: !category,
+    choices: pcoCategories[category] || [], emptyLabel: category ? "Select" : "Select a category first" });
+}
+
+function categoryFields(path) {
+  return field(path + ".pcoCategory", "PCO Category", { type: "select", required: true, choices: Object.keys(pcoCategories) }) +
+    subcategoryField(path);
+}
+
+function validCategory({pcoCategory, pcoSubcategory}) {
+  return pcoCategory === "Other" ? Boolean(clean(pcoSubcategory)) :
+    Object.hasOwn(pcoCategories, pcoCategory) && pcoCategories[pcoCategory].includes(pcoSubcategory);
+}
+
+function categoryEmail(record) {
+  return ["PCO Category: " + (record.pcoCategory || "Not specified"),
+    "PCO Subcategory: " + (record.pcoSubcategory || "Not specified")];
+}
 
 function pcoFields(path) {
   return fields(
@@ -818,7 +847,7 @@ function pcoFields(path) {
     field(path + ".basis", "Pricing basis", { type: "select", choices: ["Lump Sum", "T&M", "Unit Price"], required: true }),
     field(path + ".cost", "Preliminary cost impact (USD)", { ...currency, min: -1e12 }),
     field(path + ".days", "Preliminary schedule impact (calendar days)", { type: "number", step: 1 }),
-    ...(path === "draft" ? [] : [field(path + ".pcoCategory", "PCO Category", { type: "select", choices: pcoCategories, emptyLabel: "", required: true })])
+    path === "draft" ? "" : categoryFields(path)
   );
 }
 
@@ -831,9 +860,10 @@ function pcoSchedule(path) {
   return card("Schedule activity", "", field(path + ".activity", "Linked schedule activity ID"));
 }
 
-function pcoReview(record) {
+function pcoReview(record, internal = true) {
   return details([["Title", record.title], ["Change source", record.source], ["Date identified", record.identified], ["Scope", record.scope],
     ["Approver to estimate", pmRole], ["Pricing basis", record.basis], ["Preliminary cost impact", clean(record.cost) ? dollars(record.cost) : "Pending"],
+    ...(internal ? [["PCO Category", record.pcoCategory], ["PCO Subcategory", record.pcoSubcategory]] : []),
     ["Schedule impact", record.days], ["Schedule activity", record.activity || "Not linked"],
     ["Documents", (record.files || []).map(file => file.name).join(", ") || (record.accLink ? "ACC document link" : "Pending")]]);
 }
@@ -842,11 +872,7 @@ function renderDraft() {
   const references = card("Contract and approval references", "", details([
     ["Preliminary approval route", routeFor(state.draft.cost)], ["Contract notice deadline", noticeDate(state.draft)], ["Entitlement and notice clauses", state.setup.clauses]
   ]));
-  const category = card("PCO Category", "",
-    '<div class="pco-category" role="radiogroup" aria-label="PCO Category" aria-required="true">' +
-    pcoCategories.map(choice => '<label><input type="radio" name="pcoCategory" data-bind="draft.pcoCategory" required value="' +
-      escapeHTML(choice) + '"' + (state.draft.pcoCategory === choice ? " checked" : "") + '>' + escapeHTML(choice) + '</label>').join("") +
-    '</div>', '<span class="required">Required</span>');
+  const category = card("PCO classification", "", '<div class="pco-category">' + categoryFields("draft") + '</div>');
   const views = ['<div class="open-change">' + columns(card("Change details", "", pcoFields("draft")), references + category) + '</div>', pcoDocuments("draft") + pcoSchedule("draft"),
     '<div class="open-change">' + columns(card("Review potential change order", "", '<div class="pco-review">' + pcoReview(state.draft) + '</div>'), references) + '</div>'];
   return heading("CO Log", "Create Potential Change Order", projectLabel()) +
@@ -867,11 +893,11 @@ function renderOpen(record, path) {
     actions(button("Save changes", "save-record"), button("Save new revision", "revise"));
 }
 
-function pcoReviewCard(record, path) {
+function pcoReviewCard(record, path, internal = true) {
   const files = record.files || [];
   const attachments = files.length ? '<ul class="files">' + files.map((file, index) =>
     "<li>" + button(file.name, "download", { className: "text compact", value: path + ".files:" + index }) + "</li>").join("") + "</ul>" : "";
-  return card("Potential change order", "", '<div class="pco-review">' + pcoReview(record) + '</div>' + attachments);
+  return card("Potential change order", "", '<div class="pco-review">' + pcoReview(record, internal) + '</div>' + attachments);
 }
 
 function renderPCOApproval(record, path) {
@@ -882,7 +908,7 @@ function renderPCOApproval(record, path) {
     "Please review " + reference(record) + " and confirm whether we can proceed to estimating.",
     "", "Job " + state.setup.job + " | " + record.title,
     "Source: " + record.source + " (identified " + record.identified + ")",
-    "PCO Category: " + (record.pcoCategory || "Not specified"),
+    ...categoryEmail(record),
     "Scope: " + record.scope,
     "Pricing basis: " + record.basis,
     "Preliminary cost impact: " + (clean(record.cost) ? dollars(record.cost) : "Pending"),
@@ -930,7 +956,7 @@ function renderCustomerNotice(record, path) {
     actions(button("Notice not required", "skip-notice", { className: "text compact" })));
   return heading("My Work", "Review and Send Customer Notice", reference(record) + " · " + record.title,
     button("Back to My Work", "nav", { value: "work" })) +
-    '<div class="open-change">' + columns(pcoReviewCard(record, path), notice) + '</div>';
+    '<div class="open-change">' + columns(pcoReviewCard(record, path, false), notice) + '</div>';
 }
 
 const numeric = { type: "number" };
@@ -1277,7 +1303,7 @@ function budgetEmailDraft(record, requested, forPM = false) {
       "",
       "Project: " + state.setup.projectTitle + " (Job " + state.setup.job + ")",
       "Change: " + reference(record) + " — " + record.title,
-      "PCO Category: " + (record.pcoCategory || "Not specified"),
+      ...categoryEmail(record),
       ...(record.revision ? ["Replaces Rev " + record.revision.from, "Phase codes: " + (phaseCodes(record) || "Pending"),
         ...revisionFacts(record).map(([label, value]) => label + ": " + value)] : ["Estimated budget: " + dollars(requested)]),
       ...(forPM ? estimateBreakdown(record).map(row => row.scope + ": " + dollars(row.requested)) : []),
@@ -1510,25 +1536,54 @@ function workflowTaskKey(task) {
   return task.id.slice(String(task.record).length + 1);
 }
 
-function workflowTaskDate(task, record) {
-  if (task.createdDate) return task.createdDate;
-  const key = workflowTaskKey(task);
-  if (key.startsWith("close-") && record?.closedDate) return record.closedDate;
+function historyTimestamp(entry) {
+  if (!entry?.date || !entry.time) return;
+  const stamp = new Date(entry.date + "T" + entry.time.slice(0, 8) + "Z");
+  if (Number.isFinite(stamp.getTime())) return stamp.toISOString();
+}
+
+function restoreCreationTimes() {
   const historyPrefixes = {
     [pcoApprovalTask]: ["Submitted for PM approval", "Assigned to the Project Manager for approval to estimate."],
     notice: ["Created PCO-"],
-    [phaseCodeTask]: ["Phase-code request prepared.", "Phase code and budget requested"],
+    [budgetApprovalTask]: ["PM approval to estimate recorded.", "Created from Rev "],
+    [controlsHandoffTask]: ["PM approved submission to Project Controls"],
+    [phaseCodeTask]: ["Phase-code request prepared.", "Phase code and budget requested", "Revision sent to Project Controls."],
     schedule: ["Phase-code request prepared.", "Phase code and budget requested"],
     estimate: ["Project Controls confirmed the phase codes and budget."],
-    customer: ["Customer approval workflow recorded in My Work."]
+    customer: ["Customer approval workflow recorded in My Work."],
+    close: ["Change order closed."]
   };
-  const prefixes = historyPrefixes[key] || [];
-  return record?.history?.find(entry => prefixes.some(prefix => entry.text.startsWith(prefix)))?.date || "—";
+  const records = new Map(state.records.map(record => [record.id, record]));
+  for (const record of state.records) {
+    record.createdAt ??= historyTimestamp(record.history?.find(entry => entry.text.startsWith("Created PCO-")));
+  }
+  for (const task of state.tasks) {
+    if (task.createdAt) continue;
+    const record = records.get(task.record);
+    if (!record) continue;
+    const [key, revision] = workflowTaskKey(task).split("-rev-");
+    const prefixes = historyPrefixes[key.startsWith("close-") ? "close" : key] || [];
+    const entry = record.history?.findLast(item =>
+      (!revision || item.revision === revision) && prefixes.some(prefix => item.text.startsWith(prefix)));
+    task.createdDate ||= key.startsWith("close-") ? record.closedDate : entry?.date;
+    const stamp = historyTimestamp(entry);
+    if (stamp && (!task.createdDate || task.createdDate === new Date(stamp).toLocaleDateString("en-CA"))) task.createdAt = stamp;
+  }
 }
 
 function formatWorkDate(value) {
   const parts = clean(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return parts ? parts[2] + "/" + parts[3] + "/" + parts[1] : "—";
+}
+
+const localTimestamp = new Intl.DateTimeFormat("en-US", {
+  month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit"
+});
+function formatCreated(value) {
+  if (!value?.includes("T")) return formatWorkDate(value);
+  const stamp = new Date(value);
+  return Number.isFinite(stamp.getTime()) ? localTimestamp.format(stamp) : "—";
 }
 
 function taskStatus(task) {
@@ -1557,14 +1612,14 @@ function workRows() {
   }
   const matches = tasks.reverse().filter(task => {
     const record = recordsById.get(task.record);
-    const created = workflowTaskDate(task, record);
-    const text = [created, formatWorkDate(created), task.due, formatWorkDate(task.due), "PCO-" + task.record,
+    const created = task.createdAt || task.createdDate;
+    const text = [created, formatCreated(created), task.due, formatWorkDate(task.due), "PCO-" + task.record,
       record && reference(record), record?.title, task.label, previousTask(task), task.owner].join(" ").toLowerCase();
     return (!workStatus || workStatus === taskStatus(task)) && text.includes(workSearch.trim().toLowerCase());
   });
   if (!matches.length) return '<p class="empty">' + (tasks.length ? "No matching tasks." : "No workflow tasks recorded.") + "</p>";
-  return table(["Date Created", "Change", "Task", "Previous Task", "Owner", "Due", "Status"], matches.map(task => [
-      escapeHTML(formatWorkDate(workflowTaskDate(task, recordsById.get(task.record)))),
+  return table([createdHeading, "Change", "Task", "Previous Task", "Owner", "Due", "Status"], matches.map(task => [
+      formatCreated(task.createdAt || task.createdDate),
       '<button class="row-link" type="button" data-action="open" data-value="' + task.record + '">' +
         escapeHTML(changeNumber(recordsById.get(task.record) || { id: task.record })) + '</button>',
       escapeHTML(task.label), escapeHTML(previousTask(task)), escapeHTML(task.owner), escapeHTML(formatWorkDate(task.due)),
@@ -1593,7 +1648,7 @@ function renderWork() {
 function renderReference() {
   const entries = [
     ["Identify and notify", "Record the deviation against the approved baseline. Document the source, scope, identification date, and notice requirements. Track the customer notice and retain the supporting records."],
-    ["Potential change order", "Select the PCO category and pricing basis. Record the preliminary impacts and schedule activity. Creating a PCO assigns PM review and optional customer notice tasks in My Work. PM approval opens estimating."],
+    ["Potential change order", "Select the PCO category, subcategory and pricing basis. Record the preliminary impacts and schedule activity. Creating a PCO assigns PM review and optional customer notice tasks in My Work. PM approval opens estimating."],
     ["Lump Sum", "Price the defined scope. Obtain supplier quotes where applicable. Prepare the customer package and confirm the required written authorization before the PM releases the work."],
     ["Time and Materials", "Agree rates, terms, and any ceiling. Track daily labor, equipment, and material records. Verify tickets and reconcile costs before settling the final value."],
     ["Budget and record", "PM budget approval converts the PCO to CO Rev A and creates the Project Controls submittal task. Confirm the phase codes and budget, assemble the package and record PM approval before customer routing."],
@@ -1672,7 +1727,8 @@ function task(record, key, label, owner, due = "", createdDate = today()) {
   const id = record.id + "-" + key;
   const existing = state.tasks.find(item => item.id === id);
   if (existing) return;
-  state.tasks.push({ id, record: record.id, label, owner, due, createdDate, done: false });
+  const createdAt = createdDate === today() ? new Date().toISOString() : undefined;
+  state.tasks.push({ id, record: record.id, label, owner, due, createdDate, createdAt, done: false });
 }
 
 function queuePCOApproval(record) {
@@ -1735,7 +1791,7 @@ function validInputs(ignoreRequired = false) {
 }
 
 function validPCO(record) {
-  return pcoCategories.includes(record.pcoCategory) && ["title", "source", "identified", "scope", "basis"].every(key => clean(record[key]));
+  return validCategory(record) && ["title", "source", "identified", "scope", "basis"].every(key => clean(record[key]));
 }
 
 function openRecord(id, tab = "") {
@@ -1862,7 +1918,7 @@ function updateTotals(path, input) {
 function createPCO() {
   if (!validPCO(state.draft)) return notify("Complete the required change details first.", true);
   const id = Math.max(0, ...state.records.map(record => record.id)) + 1;
-  const record = { ...state.draft, id, pcoRevision: "A", status: "Open", history: [] };
+  const record = { ...state.draft, id, createdAt: new Date().toISOString(), pcoRevision: "A", status: "Open", history: [] };
   state.records.push(record);
   state.draft = {};
   log(record, "Created PCO-" + id + " Rev A");
@@ -1996,7 +2052,7 @@ function handleRecordAction(action) {
     case "approve-pco": {
       if (view !== "pco-approval" || record.status !== "Open") return;
       const approval = state.tasks.find(item => item.id === record.id + "-" + pcoApprovalTask);
-      if (!pcoCategories.includes(record.pcoCategory)) return notify("Select a PCO Category in Change details before recording PM approval.", true);
+      if (!validCategory(record)) return notify("Complete the PCO category and subcategory in Change details before recording PM approval.", true);
       if (!approval || approval.done || !validPCO(record)) return notify("Complete the PCO details before recording PM approval.", true);
       record.estimateScope = record.scope;
       record.advanceDate = today();
@@ -2232,6 +2288,7 @@ main.addEventListener("submit", event => {
     }
     const entry = { number, subject, submitted: values.get("submitted"), status: values.get("status") };
     const rfis = state.rfis ??= [];
+    entry.createdAt = selectedRfi == null ? new Date().toISOString() : rfis[selectedRfi].createdAt;
     rfis[selectedRfi ?? rfis.length] = entry;
     persist("RFI saved.");
     view = "rfi";
@@ -2301,6 +2358,11 @@ main.addEventListener("input", ({ target }) => {
     pricingBefore.set(target, { ...read(path.slice(0, path.lastIndexOf("."))) });
   }
   write(path, value);
+  if (path.endsWith(".pcoCategory") && !lockedPCOField(path)) {
+    const base = path.slice(0, -".pcoCategory".length);
+    write(base + ".pcoSubcategory", "");
+    main.querySelector('[data-bind="' + base + '.pcoSubcategory"]').closest("label").outerHTML = subcategoryField(base);
+  }
   if (path === "setup.stateTax") delete state.setup.stateTaxSource;
   if (path === "setup.projectAddress") updateTaxLookup();
   updateTotals(path, target);
@@ -2368,6 +2430,7 @@ async function initializeWorkspace() {
     const data = await workspace.load();
     if (!data) return;
     state = data;
+    TacoModel.upgradeCategories(state);
     state.setup = TacoModel.projectSetup(state.setup);
   } catch (error) {
     main.textContent = "Workspace could not open. " + error.message;
@@ -2382,6 +2445,7 @@ async function initializeWorkspace() {
   const approvedPCOs = state.records.filter(record => !record.co && record.status !== "Open" &&
     (record.controlsApproval || ["Budget", "Record"].includes(record.status)));
   approvedPCOs.forEach(assignCONumber);
+  restoreCreationTimes();
   if (approvedPCOs.length || state.tasks.length !== savedTaskCount) persist();
   render();
 }
