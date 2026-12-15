@@ -12,6 +12,8 @@ const pcoApprovalTask = "approve-to-estimate";
 const budgetApprovalTask = "approve-budget";
 const controlsHandoffTask = "submit-to-controls";
 const phaseCodeTask = "budget";
+const doaTask = "doa";
+const higherDOARole = "Higher DOA approver";
 const pmRole = "Project Manager";
 const fresh = () => ({ setup: TacoModel.projectSetup(), records: [], rfis: [], tasks: [], draft: {} });
 const projectLabel = (separator = " / ") => [
@@ -345,7 +347,7 @@ function packageApprovals(record, path) {
   if (Math.abs(num(record.customerValue)) <= pmLimit) return pm;
   const choices = eligibleApprovers(record.customerValue);
   return pm + '<hr class="divider">' + field(path + ".doaApprover", "Additional DOA approver", {
-    type: "select", choices, disabled: choices.length < 2, emptyLabel: choices.length ? "Select" : "Higher authority required"
+    type: "select", choices, disabled: choices.length < 2, emptyLabel: choices.length ? "Select" : higherDOARole + " · Pending confirmation"
   }) + buttons("DOA approver", !record.pmApproved || !choices.includes(record.doaApprover)) + (choices.length ? "" :
     '<p class="hint">Confirm higher approval authority for changes over ' + wholeDollars.format(maxDOALimit) + '.</p>');
 }
@@ -1245,7 +1247,7 @@ function createRevision(record) {
     delete next.clientLog.testEstimate;
   }
   // Retire the old workflow tasks without losing their history or reusing their IDs.
-  const keys = [budgetApprovalTask, controlsHandoffTask, phaseCodeTask, "schedule", "estimate", "customer"];
+  const keys = [budgetApprovalTask, controlsHandoffTask, phaseCodeTask, "schedule", "estimate", doaTask, "customer"];
   state.tasks = state.tasks.map(item => item.record === record.id && keys.includes(workflowTaskKey(item))
     ? { ...item, id: item.id + "-rev-" + revision.from, label: item.label + " · Rev " + revision.from, superseded: !item.done, done: true } : item);
   state.records[index] = next;
@@ -1724,6 +1726,7 @@ function restoreCreationTimes() {
     [controlsHandoffTask]: ["PM approved submission to Project Controls"],
     [phaseCodeTask]: ["Phase-code request prepared.", "Phase code and budget requested", "Revision sent to Project Controls."],
     estimate: ["Project Controls confirmed the phase codes and budget."],
+    [doaTask]: ["PM approved the priced change and customer package"],
     customer: ["Customer approval workflow recorded in My Work."],
     close: ["Change order closed."]
   };
@@ -1770,7 +1773,8 @@ function workRows() {
     [controlsHandoffTask]: [budgetApprovalTask],
     [phaseCodeTask]: [controlsHandoffTask, budgetApprovalTask, pcoApprovalTask],
     estimate: [phaseCodeTask],
-    customer: ["estimate"],
+    [doaTask]: ["estimate"],
+    customer: [doaTask, "estimate"],
     allocation: ["customer"],
     ...Object.fromEntries(closeActions.map((_, index) => ["close-" + index, ["customer"]]))
   };
@@ -1804,7 +1808,9 @@ function workRows() {
           ? button("Review estimate", "review-estimate", { className: "compact", value: task.record })
         : workflowTaskKey(task) === controlsHandoffTask
           ? button("Project Controls Submittal", "open-handoff", { className: "compact", value: task.record })
-        : ["estimate", "customer"].includes(workflowTaskKey(task)) && recordsById.get(task.record)?.status === "Record"
+        : workflowTaskKey(task) === doaTask
+          ? button(task.owner === higherDOARole ? "Pending confirmation" : "DOA approval", "open", { className: "compact", value: task.record })
+        : workflowTaskKey(task) === "estimate" && recordsById.get(task.record)?.status === "Record"
           ? button("Record response", "open", { className: "compact", value: task.record })
         : task.id === task.record + "-" + phaseCodeTask
           ? button("Enter Phase Code", "open", { className: "compact", value: task.record })
@@ -1918,6 +1924,22 @@ function queueBudgetApproval(record) {
 
 function queueControlsHandoff(record) {
   task(record, controlsHandoffTask, "Submit to Project Controls", "PCM", "", record.controlsApproval.date);
+}
+
+function queueDOAApproval(record) {
+  const choices = eligibleApprovers(record.customerValue);
+  const owner = choices.includes(record.doaApprover) ? record.doaApprover : choices.length ? "DOA approver" : higherDOARole;
+  const label = "DOA review and approval";
+  const id = record.id + "-" + doaTask;
+  // Older records assigned customer routing immediately after PM approval.
+  const existing = state.tasks.find(item => item.id === id || item.id === record.id + "-customer");
+  if (!existing) {
+    task(record, doaTask, label, owner);
+    return true;
+  }
+  if (existing.id === id && existing.label === label && existing.owner === owner && !existing.done) return false;
+  Object.assign(existing, { id, label, owner, done: false });
+  return true;
 }
 
 function finishTask(record, key) {
@@ -2201,14 +2223,15 @@ function recordPackageResponse(record, form) {
   if (additional) {
     record.internalDate = date;
     record.internalEvidence = evidence;
+    finishTask(record, doaTask);
     log(record, role + " approved " + dollars(amount) + " on " + date + " (" + evidence + ").", "Record");
   } else {
     record.pmPackage = true;
     record.pmApproved = date;
     finishTask(record, "estimate");
     log(record, "PM approved the priced change and customer package for " + dollars(amount) + " on " + date + ".", "Record");
-    task(record, "customer", "Complete internal approvals, then route the package to the Customer", "PCM");
     if (amount > pmLimit) {
+      queueDOAApproval(record);
       persist("PM approval recorded. Additional approval is required.");
       render();
       return;
@@ -2217,6 +2240,7 @@ function recordPackageResponse(record, form) {
   record.approvalRoute = approvalSteps(approver, needsCommercials);
   record.doaApprovalRequired = Boolean(approver);
   record.commercialsReviewRequired = needsCommercials;
+  task(record, "customer", needsCommercials ? "Obtain Commercials VP signature and route the package to the Customer" : "Route the package to the Customer", "PCM");
   transition(record, "Submit", "Customer approval workflow recorded in My Work.");
 }
 
@@ -2531,7 +2555,7 @@ document.addEventListener("click", event => {
     }
     case "complete-task": {
       const entry = state.tasks.find(task => task.id === value);
-      if (entry && ![pcoApprovalTask, budgetApprovalTask, controlsHandoffTask, phaseCodeTask, "notice"].includes(workflowTaskKey(entry))) {
+      if (entry && ![pcoApprovalTask, budgetApprovalTask, controlsHandoffTask, phaseCodeTask, doaTask, "notice"].includes(workflowTaskKey(entry))) {
         entry.done = true;
         persist("Task marked complete.");
         render();
@@ -2647,6 +2671,7 @@ main.addEventListener("input", ({ target }) => {
     }
   }
   if (path.endsWith(".doaApprover")) {
+    if (rec().pmApproved) queueDOAApproval(rec());
     const enabled = rec().pmApproved && eligibleApprovers(rec().customerValue).includes(value);
     for (const button of main.querySelectorAll('#package-approvals button[data-value="DOA approver"]')) button.disabled = !enabled;
   }
@@ -2729,6 +2754,12 @@ async function initializeWorkspace() {
     return;
   }
   const savedTaskCount = state.tasks.length;
+  let updatedDOA = false;
+  for (const record of state.records) {
+    if (record.status !== "Record" || !record.pmApproved || (record.internalDate && record.internalEvidence)) continue;
+    defaultCustomerValue(record);
+    if (needsAdditionalApproval(record) && queueDOAApproval(record)) updatedDOA = true;
+  }
   state.records.filter(record => record.status === "Open").forEach(queuePCOApproval);
   state.records.filter(record => record.status === "Estimate").forEach(record => {
     if (record.controlsApproval) queueControlsHandoff(record);
@@ -2738,7 +2769,7 @@ async function initializeWorkspace() {
     (record.controlsApproval || ["Budget", "Record"].includes(record.status)));
   approvedPCOs.forEach(assignCONumber);
   restoreCreationTimes();
-  if (approvedPCOs.length || state.tasks.length !== savedTaskCount) persist();
+  if (updatedDOA || approvedPCOs.length || state.tasks.length !== savedTaskCount) persist();
   render();
 }
 
