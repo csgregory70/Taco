@@ -1389,20 +1389,22 @@ function budgetEmailLink(draft) {
 function budgetStage(record, path) {
   const delta = budgetAdjustment(record);
   const unchanged = delta === 0;
-  const confirmation = record.revision ? "Project Controls acknowledged Rev " + record.coRevision +
-    (unchanged ? " with no budget adjustment" : " and confirmed the revised budget") :
-    "Project Controls opened the phase code and established the budget";
-  return '<div class="open-change">' + columns(card("Phase-code budget", record.revision ? controlsRequest(record) : "",
+  const send = actions(primary("Send for PM approval", "record-co"));
+  const budget = card("Phase-code budget", record.revision ? controlsRequest(record) : "",
     table(["Phase code", "Budget item", delta == null ? "Requested ($)" : "Prior budget ($)", "Established ($)"],
     (record.budget || []).map((row, index) => [
       control(path + ".budget." + index + ".code", "Assigned phase code " + (index + 1), { required: true, readonly: delta != null }),
       escapeHTML(row.scope), dollars(delta == null ? row.requested : row.priorBudget),
       control(path + ".budget." + index + ".established", "Established budget " + (index + 1), { ...currency, required: true, readonly: unchanged })
     ])) + '<p class="small">Requested total ' + dollars(estimateTotal(record)) + "</p>" +
-    (record.revision ? '<hr class="divider">' + details([["Schedule", scheduleSummary(record)]]) : "")),
-  card("Project Controls confirmation", "", check(path + ".budgetConfirmed", confirmation) +
-    (record.revision ? check(path + ".scheduleConfirmed", "Project Controls confirmed applicable schedule updates or no update was needed") : "") +
-    actions(primary("Send for PM approval", "record-co")))) + '</div>';
+    (record.revision ? '<hr class="divider">' + details([["Schedule", scheduleSummary(record)]]) : send));
+  if (!record.revision) return budget;
+  const confirmation = "Project Controls acknowledged Rev " + record.coRevision +
+    (unchanged ? " with no budget adjustment" : " and confirmed the revised budget");
+  return '<div class="open-change">' + columns(budget, card("Project Controls confirmation", "",
+    check(path + ".budgetConfirmed", confirmation) +
+    check(path + ".scheduleConfirmed", "Project Controls confirmed applicable schedule updates or no update was needed") +
+    send)) + '</div>';
 }
 
 function recordStage(record, path) {
@@ -2192,8 +2194,9 @@ function handleRecordAction(action) {
       if (record.revision && round(established(record)) < estimateTotal(record)) {
         return warnField("budget.0.established", "The established amounts must total at least " + dollars(estimateTotal(record)) + " for this revision.");
       }
-      if (!record.budgetConfirmed) return warnField("budgetConfirmed", "Confirm Project Controls acknowledgment and the established budget.");
+      if (record.revision && !record.budgetConfirmed) return warnField("budgetConfirmed", "Confirm Project Controls acknowledgment and the established budget.");
       if (record.revision && !record.scheduleConfirmed) return warnField("scheduleConfirmed", "Confirm the schedule review with Project Controls.");
+      record.budgetConfirmed = true;
       record.controlsDate = today();
       defaultCustomerValue(record);
       if (record.revision) log(record, "Project Controls acknowledged the revision and confirmed the schedule. Budget " +
